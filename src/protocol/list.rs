@@ -10,7 +10,7 @@ pub(crate) fn parse_list(input: &str) -> Result<Vec<AppOverview>> {
     }
     parser::at(&data, &[0, 1, 0, 28, 0])
         .and_then(serde_json::Value::as_array)
-        .and_then(|cards| card_overviews(cards, "list"))
+        .and_then(|cards| card_overviews(cards, &[0], "list"))
         .ok_or_else(|| Error::unexpected("list", "invalid application-list root"))
 }
 

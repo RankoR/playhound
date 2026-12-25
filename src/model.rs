@@ -635,6 +635,18 @@ pub struct Page<T> {
     pub next_page_token: Option<PageToken>,
 }
 
+/// Group of applications that Google Play shows with an application.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AppCluster {
+    /// Applications or games that Google considers similar.
+    #[default]
+    Similar,
+    /// Other applications of the same developer.
+    SameDeveloper,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;

@@ -22,9 +22,11 @@ pub use client::{Client, ClientBuilder};
 pub use config::{Proxy, RetryPolicy};
 pub use error::{Error, ErrorKind, Result};
 pub use model::{
-    AgeRange, AppDetails, AppId, AppOverview, Availability, Category, Collection, Country,
-    DataCategory, DataPurpose, DataSafety, DataType, DeclaredData, DescriptionTranslation,
+    AgeRange, AppCluster, AppDetails, AppId, AppOverview, Availability, Category, Collection,
+    Country, DataCategory, DataPurpose, DataSafety, DataType, DeclaredData, DescriptionTranslation,
     DeveloperReply, Language, Locale, Money, Page, PageToken, PriceFilter, RatingHistogram, Review,
     ReviewSort, Sale,
 };
-pub use request::{AppRequest, AppsRequest, ListQuery, ReviewQuery, SearchQuery, SuggestionQuery};
+pub use request::{
+    AppRequest, AppsRequest, ListQuery, ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
+};

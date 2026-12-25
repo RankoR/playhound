@@ -6,9 +6,9 @@ use std::{
 
 use crate::{
     AppDetails, AppOverview, AppRequest, AppsRequest, Error, ListQuery, Locale, Page, Proxy,
-    Result, RetryPolicy, Review, ReviewQuery, SearchQuery, SuggestionQuery,
+    Result, RetryPolicy, Review, ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
     config::ClientConfig,
-    operation::{AppsOperation, Operation, SearchOperation},
+    operation::{AppsOperation, ClusterOperation, ClusterSource, Operation, SearchOperation},
     protocol,
     request::{validate_app_id, validate_limit, validate_nonempty, validate_review_page_size},
     transport::HttpRequest,
@@ -280,6 +280,30 @@ impl Client {
         validate_nonempty("suggestion term", &request.term)?;
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
         protocol::parse_suggestions(&self.execute(protocol::suggestion_request(&request, locale))?)
+    }
+
+    /// Lists the applications that Google Play shows with an application: similar
+    /// ones, or others of the same developer.
+    ///
+    /// Continuation pages are followed up to the requested limit. The result
+    /// depends on the country and is empty when Google shows no such group.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a missing app, a
+    /// rejected call, or an unrecognized upstream response. If fetching or
+    /// parsing a continuation page fails, the error is returned rather than
+    /// partial results from earlier pages.
+    pub fn similar(&self, request: impl Into<SimilarQuery>) -> Result<Vec<AppOverview>> {
+        let request = request.into();
+        let app_id = validate_app_id(&request.app_id)?;
+        validate_limit("similar limit", request.limit)?;
+        let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
+        let source = ClusterSource::App {
+            app_id,
+            cluster: request.cluster,
+        };
+        self.run(ClusterOperation::new(source, request.limit, locale))
     }
 
     fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

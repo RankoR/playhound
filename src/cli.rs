@@ -2,8 +2,9 @@ use std::{num::NonZeroU32, process::ExitCode, time::Duration};
 
 use clap::{Args, Parser, Subcommand};
 use playhound::{
-    AgeRange, AppsRequest, Availability, Category, Client, Collection, Error, ErrorKind, ListQuery,
-    Locale, PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSort, SearchQuery,
+    AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection, Error,
+    ErrorKind, ListQuery, Locale, PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSort,
+    SearchQuery, SimilarQuery,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -104,6 +105,14 @@ enum Command {
         page_token: Option<String>,
         #[arg(long, default_value_t = 1)]
         pages: usize,
+    },
+    /// List similar applications, or others of the same developer.
+    Similar {
+        app_id: String,
+        #[arg(long, default_value = "similar", value_parser = parse_cluster)]
+        cluster: AppCluster,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
     },
     /// Fetch search suggestions.
     Suggest { query: String },
@@ -235,6 +244,17 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             }
             output_slice(&all, json_output, reviews_human)
         }
+        Command::Similar {
+            app_id,
+            cluster,
+            limit,
+        } => output_slice(
+            &client
+                .similar(SimilarQuery::new(app_id).cluster(*cluster).limit(*limit))
+                .await?,
+            json_output,
+            apps_human,
+        ),
         Command::Suggest { query } => output_slice(
             &client.suggestions(query.as_str()).await?,
             json_output,
@@ -274,6 +294,10 @@ async fn check_all(
     check!(
         "reviews",
         client.reviews(ReviewQuery::new(app_id).page_size(limit))
+    );
+    check!(
+        "similar",
+        client.similar(SimilarQuery::new(app_id).limit(limit))
     );
     check!("suggestions", client.suggestions(query));
     if json_output {
@@ -495,6 +519,13 @@ fn parse_review_sort(value: &str) -> Result<ReviewSort, String> {
         "rating" => Ok(ReviewSort::Rating),
         "helpfulness" => Ok(ReviewSort::Helpfulness),
         _ => Err("expected newest, rating, or helpfulness".into()),
+    }
+}
+fn parse_cluster(value: &str) -> Result<AppCluster, String> {
+    match value.to_ascii_lowercase().as_str() {
+        "similar" => Ok(AppCluster::Similar),
+        "same-developer" => Ok(AppCluster::SameDeveloper),
+        _ => Err("expected similar or same-developer".into()),
     }
 }
 fn parse_age(value: &str) -> Result<AgeRange, String> {

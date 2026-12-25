@@ -358,6 +358,51 @@ pub(crate) fn search_page_rpc(cards: Vec<Value>, token: Option<&str>) -> String 
     rpc("qnKhOb", json!([search_section(cards, token)]))
 }
 
+/// A cluster of applications with its internal name and "see all" link.
+///
+/// Its cards have no wrapper, unlike those of a search section.
+pub(crate) fn cluster(
+    name: Option<&str>,
+    link: &str,
+    app_ids: &[&str],
+    token: Option<&str>,
+) -> Value {
+    let cards = app_ids
+        .iter()
+        .map(|app_id| current_search_card(app_id, "Example App", "Example description"))
+        .collect();
+    let mut section = json!([]);
+    set_path(&mut section, &[21, 0], Value::Array(cards));
+    set_path(&mut section, &[21, 1, 0], json!("Localized title"));
+    set_path(&mut section, &[21, 1, 2, 4, 2], json!(link));
+    if let Some(name) = name {
+        set_path(&mut section, &[3, 1, 0, 0], json!(name));
+    }
+    if let Some(token) = token {
+        set_path(&mut section, &[21, 1, 3, 1], json!(token));
+    }
+    section
+}
+
+/// A cluster of similar applications.
+pub(crate) fn similar_cluster(app_ids: &[&str], token: Option<&str>) -> Value {
+    let link = "/store/apps/collection/cluster?gsr=EXAMPLE";
+    cluster(Some("similar_apps_APPLICATION"), link, app_ids, token)
+}
+
+/// The answer of the similar-applications call.
+pub(crate) fn similar_rpc(clusters: Vec<Value>) -> String {
+    rpc(
+        "ag2B9c",
+        json!([null, [null, clusters, null, ["TRACKING"]]]),
+    )
+}
+
+/// The answer of a continuation call for a cluster.
+pub(crate) fn cluster_page_rpc(app_ids: &[&str], token: Option<&str>) -> String {
+    rpc("qnKhOb", json!([cluster(None, "", app_ids, token)]))
+}
+
 /// A call that the storefront rejected with a status code.
 pub(crate) fn rejected_rpc(id: &str, code: u32) -> String {
     json!([["wrb.fr", id, null, null, null, [code], "generic"]]).to_string()

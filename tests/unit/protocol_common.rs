@@ -74,7 +74,7 @@ fn featured_result_equals_the_overview_of_the_details_record() {
 
 #[test]
 fn card_carries_the_listing_media_and_labels() {
-    let app = card_overview(&search_card("com.example.card", "Example Card")).unwrap();
+    let app = card_overview(&search_card("com.example.card", "Example Card")[0]).unwrap();
     assert_eq!(app.genre.as_deref(), Some("Tools"));
     assert_eq!(app.installs_text.as_deref(), Some("1,000+"));
     assert_eq!(app.content_rating.as_deref(), Some("Everyone"));
@@ -107,7 +107,7 @@ fn card_without_media_and_labels_is_still_read() {
         "",
         {"13": []}
     ]]);
-    let app = card_overview(&card).unwrap();
+    let app = card_overview(&card[0]).unwrap();
     assert_eq!(app.genre, None);
     assert_eq!(app.installs_text, None);
     assert_eq!(app.content_rating, None);
@@ -140,7 +140,7 @@ fn reads_a_running_sale_from_records_and_cards() {
     set_path(&mut card, &[0, 8], sale_offer());
     for app in [
         record_overview(&record, app_id()).unwrap(),
-        card_overview(&card).unwrap(),
+        card_overview(&card[0]).unwrap(),
     ] {
         assert_eq!(app.price.unwrap().micros, 500_000);
         assert_eq!(app.is_free, Some(false));
@@ -162,7 +162,7 @@ fn a_paid_application_at_full_discount_is_free_for_now() {
     set_path(&mut card, &[0, 8], offer);
     for app in [
         record_overview(&record, app_id()).unwrap(),
-        card_overview(&card).unwrap(),
+        card_overview(&card[0]).unwrap(),
     ] {
         assert_eq!(app.is_free, Some(true));
         let sale = app.sale.unwrap();
@@ -198,12 +198,12 @@ fn reads_in_app_prices_and_play_pass_from_records_and_cards() {
     assert_eq!(app.in_play_pass, Some(false));
 
     let mut card = search_card("com.example.app", "Example App");
-    let app = card_overview(&card).unwrap();
+    let app = card_overview(&card[0]).unwrap();
     assert_eq!(app.in_app_price_range.as_deref(), range);
     assert_eq!(app.in_play_pass, Some(false));
     let badge = serde_json::json!([[["playpass_family", 39]]]);
     set_path(&mut card, &[0, 33], badge);
-    assert_eq!(card_overview(&card).unwrap().in_play_pass, Some(true));
+    assert_eq!(card_overview(&card[0]).unwrap().in_play_pass, Some(true));
 }
 
 fn app_id() -> AppId {

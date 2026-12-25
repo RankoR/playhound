@@ -73,6 +73,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Add `AppDetails::data_safety`, the data-safety declaration with typed data
   types, categories, and purposes, and `AppDetails::from_web_page`, which marks
   details from the page of the website, where the declaration is missing.
+- Add `Client::similar` and `playhound similar`, which list similar applications
+  or, with `AppCluster::SameDeveloper`, others of the same developer.
 
 ## [0.2.0] - 2026-12-25
 

@@ -1,9 +1,12 @@
 //! Request sequences shared by the asynchronous and the blocking client.
 
 mod apps;
+mod clusters;
+mod pages;
 mod search;
 
 pub(crate) use apps::AppsOperation;
+pub(crate) use clusters::{ClusterOperation, ClusterSource};
 pub(crate) use search::SearchOperation;
 
 use crate::{Error, Result, transport::HttpRequest};

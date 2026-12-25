@@ -1,4 +1,6 @@
-use crate::{AgeRange, AppId, Category, Collection, Locale, PageToken, PriceFilter, ReviewSort};
+use crate::{
+    AgeRange, AppCluster, AppId, Category, Collection, Locale, PageToken, PriceFilter, ReviewSort,
+};
 
 /// Request for complete application details.
 #[must_use = "a request has no effect until passed to a client"]
@@ -223,6 +225,52 @@ impl From<&str> for SuggestionQuery {
     }
 }
 impl From<String> for SuggestionQuery {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Request for the applications that Google Play shows with an application.
+#[must_use = "a query has no effect until passed to a client"]
+#[derive(Clone, Debug)]
+pub struct SimilarQuery {
+    pub(crate) app_id: String,
+    pub(crate) cluster: AppCluster,
+    pub(crate) limit: usize,
+    pub(crate) locale: Option<Locale>,
+}
+impl SimilarQuery {
+    /// Creates a request for similar applications with a default limit of 20.
+    pub fn new(app_id: impl Into<String>) -> Self {
+        Self {
+            app_id: app_id.into(),
+            cluster: AppCluster::Similar,
+            limit: 20,
+            locale: None,
+        }
+    }
+    /// Selects the group of applications to return.
+    pub fn cluster(mut self, cluster: AppCluster) -> Self {
+        self.cluster = cluster;
+        self
+    }
+    /// Sets the maximum number of results, following continuation pages as needed.
+    pub fn limit(mut self, limit: usize) -> Self {
+        self.limit = limit;
+        self
+    }
+    /// Overrides the client locale.
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = Some(locale);
+        self
+    }
+}
+impl From<&str> for SimilarQuery {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for SimilarQuery {
     fn from(value: String) -> Self {
         Self::new(value)
     }

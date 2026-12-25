@@ -98,8 +98,7 @@ pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
     record_overview(parser::at(hero, &[16, 2])?, AppId::new(raw_id).ok()?)
 }
 
-fn card_overview(raw: &Value) -> Option<AppOverview> {
-    let item = parser::at(raw, &[0])?;
+fn card_overview(item: &Value) -> Option<AppOverview> {
     let app_id = parser::text(item, &[0, 0]).and_then(|value| AppId::new(value).ok())?;
     let title = parser::text(item, &[3])?;
     let (price, sale) = price_and_sale(parser::at(item, &[8]).unwrap_or(&Value::Null));
@@ -139,15 +138,20 @@ pub(crate) fn lacks_sections(answer: &Value) -> bool {
         && parser::at(answer, &[0, 3]).is_some_and(Value::is_array)
 }
 
-/// Reads a list of cards and skips single unreadable ones.
+/// Reads a list of cards and skips single unreadable ones. `card_path` leads
+/// from a list entry to its card.
 ///
 /// Returns `None` when the list has cards but none of them is readable: then
 /// Google changed the card format, and an empty result would be wrong.
-pub(crate) fn card_overviews(cards: &[Value], operation: &'static str) -> Option<Vec<AppOverview>> {
+pub(crate) fn card_overviews(
+    cards: &[Value],
+    card_path: &[usize],
+    operation: &'static str,
+) -> Option<Vec<AppOverview>> {
     let apps = cards
         .iter()
         .filter_map(|card| {
-            let app = card_overview(card);
+            let app = parser::at(card, card_path).and_then(card_overview);
             if app.is_none() {
                 tracing::warn!(operation, "skipping card without required identity");
             }
