@@ -33,6 +33,7 @@ fn parses_all_cli_subcommands_without_network() {
             "example-id",
         ],
         vec!["playhound", "suggest", "example"],
+        vec!["playhound", "categories"],
         vec!["playhound", "sitemap-index"],
         vec![
             "playhound",

@@ -60,6 +60,7 @@ all applicable terms and laws.
 | Suggestions | `Client::suggestions` | `playhound suggest` | `Vec<String>` |
 | Sitemap files of the catalogue | `Client::sitemap_index` | `playhound sitemap-index` | `Vec<SitemapFile>` |
 | Pages of one sitemap file | `Client::sitemap` | `playhound sitemap` | `Vec<SitemapEntry>` |
+| Store categories | `Client::categories` | `playhound categories` | `Vec<CategoryInfo>` |
 
 Application details include localized descriptions, exact price micros, rating
 statistics, install ranges, developer contact information, media URLs, content
@@ -619,6 +620,32 @@ sitemap directory of Google Play.
 A file is about 250 KB and unpacks to about 8 MB. `max_response_bytes` limits
 the unpacked size too.
 
+### Categories
+
+```rust
+use playhound::{Category, Client};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+
+for info in client.categories().await? {
+    if info.parent == Some(Category::Game) {
+        println!("{}: {}", info.category, info.name);
+    }
+}
+# Ok(())
+# }
+```
+
+This is the category menu of the store, with names in the default locale of the
+client. `parent` is `Category::Game` for a category of games and
+`Category::Family` for a theme of the kids category.
+
+The menu depends on the country: some countries list the `FAMILY_*` themes and
+others only the kids category. It never lists `APPLICATION`, which stands for
+all applications. A category that PlayHound does not know is
+`Category::Custom`. A listed category can have empty charts.
+
 ## Blocking library API
 
 Enable the `blocking` feature and use `playhound::blocking::Client`. The
@@ -941,6 +968,11 @@ comparison and storage.
 `SitemapEntry` has the page address, its `SitemapKind`, and the application ID
 when the page belongs to one.
 
+### `CategoryInfo`
+
+`CategoryInfo` has the `Category`, its localized name, and the parent category
+for games and kids themes.
+
 ### Reviews and pages
 
 `Review` includes the review ID, user display information, time of the last edit,
@@ -1229,6 +1261,15 @@ playhound sitemap --json <FILE_URL>
 `sitemap-index` prints the address of every sitemap file, about 90,000 lines.
 `sitemap` reads one of them. JSON output is an array of strings for the index
 and an array of `SitemapEntry` objects for a file.
+
+### Categories
+
+```console
+playhound categories
+playhound categories --lang de --country de --json
+```
+
+JSON output is an array of `CategoryInfo` objects.
 
 ### Check all operations
 

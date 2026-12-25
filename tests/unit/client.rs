@@ -1,9 +1,10 @@
 use super::*;
 use crate::{
     test_support::fixtures::{
-        app_root, app_rpc, apps_rpc, cluster, cluster_page_rpc, current_search_html,
-        developer_apps_rpc, developer_record, developer_rpc, rejected_rpc, robots_txt, search_card,
-        search_page_rpc, search_rpc, similar_rpc, sitemap_index_xml, sitemap_xml,
+        app_root, app_rpc, apps_rpc, categories_rpc, cluster, cluster_page_rpc,
+        current_search_html, developer_apps_rpc, developer_record, developer_rpc, rejected_rpc,
+        robots_txt, search_card, search_page_rpc, search_rpc, similar_rpc, sitemap_index_xml,
+        sitemap_xml,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -416,4 +417,19 @@ async fn sitemap_index_follows_robots_txt() {
     let client = Client::with_test_transport(transport.clone());
     assert_eq!(client.sitemap_index().await.unwrap()[0].as_str(), file);
     assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn categories_use_the_default_locale() {
+    let transport = FakeTransport::new([ok(categories_rpc())]);
+    let config = crate::config::ClientConfig {
+        locale: Locale::new("de", "at").unwrap(),
+        ..crate::config::ClientConfig::default()
+    };
+    let client = Client::with_test_config(config, transport.clone());
+    let categories = client.categories().await.unwrap();
+    assert_eq!(categories[0].category, crate::Category::ArtAndDesign);
+    let requests = transport.requests.lock().unwrap();
+    assert!(requests[0].query.contains(&("hl".into(), "de".into())));
+    assert!(requests[0].query.contains(&("gl".into(), "at".into())));
 }

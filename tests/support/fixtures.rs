@@ -561,6 +561,42 @@ pub(crate) fn rpc(id: &str, inner: Value) -> String {
     serde_json::to_string(&json!([["wrb.fr", id, body, null]])).expect("fixture envelope")
 }
 
+/// An item of the store menu that links to a page.
+pub(crate) fn menu_link(path: &str, name: &str) -> Value {
+    json!([6, [path, name, null, null, null, false], name])
+}
+
+/// The store menu with the category group between other groups.
+pub(crate) fn categories_rpc() -> String {
+    let applications = json!([
+        menu_link("/store/apps/category/ART_AND_DESIGN", "Art & Design"),
+        menu_link("/store/apps/category/FUTURE_CATEGORY", "Future"),
+        menu_link("/store/appstores", "Other stores"),
+    ]);
+    let games = json!([menu_link("/store/apps/category/GAME_ACTION", "Action")]);
+    let kids = json!([
+        menu_link("/store/apps/category/FAMILY?age=AGE_RANGE1", "Ages up to 5"),
+        menu_link("/store/apps/category/FAMILY_PRETEND", "Pretend Play"),
+    ]);
+    let sections = json!([
+        [5, null, null, applications, "no-heading"],
+        [5, ["/store/apps/category/GAME", "Games"], "Games", games],
+        [5, ["/store/apps/category/FAMILY", "Kids"], "Kids", kids],
+    ]);
+    rpc(
+        "KT5WVe",
+        json!([[
+            null,
+            [
+                [1, ["/store/apps", "Home"]],
+                [2, null, "Categories", sections],
+                [8, null, null, [[4, ["/settings", "Settings"], ""]]]
+            ],
+            true
+        ]]),
+    )
+}
+
 /// A `robots.txt` that names one sitemap index for each given name.
 pub(crate) fn robots_txt(indexes: &[&str]) -> String {
     let mut text = String::from("User-agent: *\nDisallow: /_\nAllow: /store/\n\n");

@@ -142,6 +142,8 @@ enum Command {
         /// Address of the file, as printed by `sitemap-index`.
         file: SitemapFile,
     },
+    /// List the store categories with their localized names.
+    Categories,
     /// Exercise every supported operation and report a summary.
     CheckAll {
         #[arg(long)]
@@ -370,6 +372,9 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             json_output,
             sitemap_entries_human,
         ),
+        Command::Categories => {
+            output_slice(&client.categories().await?, json_output, categories_human)
+        }
         Command::CheckAll {
             app_id,
             query,
@@ -639,6 +644,12 @@ fn sitemap_entries_human(entries: &[SitemapEntry]) {
             Some(app_id) => println!("{:?}: {app_id}", entry.kind),
             None => println!("{:?}: {}", entry.kind, entry.url),
         }
+    }
+}
+
+fn categories_human(categories: &[playhound::CategoryInfo]) {
+    for info in categories {
+        println!("{:<24} {}", info.category.as_str(), info.name);
     }
 }
 
