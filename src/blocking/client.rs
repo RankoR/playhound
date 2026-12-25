@@ -6,7 +6,7 @@ use std::{
 };
 
 use crate::{
-    AppDetails, AppOverview, AppRequest, Error, ListQuery, Locale, Page, Proxy, Result,
+    AppDetails, AppId, AppOverview, AppRequest, Error, ListQuery, Locale, Page, Proxy, Result,
     RetryPolicy, Review, ReviewQuery, SearchQuery, SuggestionQuery,
     config::ClientConfig,
     protocol,
@@ -200,7 +200,8 @@ impl Client {
     /// # Errors
     ///
     /// Returns an error for invalid input, transport failure, or an unrecognized
-    /// upstream response.
+    /// upstream response. If fetching or parsing a continuation page fails, the
+    /// error is returned rather than partial results from earlier pages.
     pub fn search(&self, request: impl Into<SearchQuery>) -> Result<Vec<AppOverview>> {
         let request = request.into();
         validate_nonempty("search term", &request.term)?;
@@ -209,12 +210,13 @@ impl Client {
         let (mut items, mut token) = protocol::parse_initial_search(
             &self.execute(protocol::search_request(&request, locale))?,
         )?;
-        let mut seen = HashSet::new();
+        let mut seen_tokens = HashSet::new();
+        let mut seen_ids: HashSet<AppId> = items.iter().map(|app| app.app_id.clone()).collect();
         while items.len() < request.limit {
             let Some(next) = token.take() else {
                 break;
             };
-            if !seen.insert(next.expose().to_owned()) {
+            if !seen_tokens.insert(next.expose().to_owned()) {
                 tracing::warn!(
                     operation = "search",
                     "stopping after repeated continuation token"
@@ -224,10 +226,16 @@ impl Client {
             let (page, next_token) = protocol::parse_search_page(
                 &self.execute(protocol::search_page_request(next.expose(), locale))?,
             )?;
-            if page.is_empty() {
+            let mut any_added = false;
+            for app in page {
+                if seen_ids.insert(app.app_id.clone()) {
+                    items.push(app);
+                    any_added = true;
+                }
+            }
+            if !any_added {
                 break;
             }
-            items.extend(page);
             token = next_token;
         }
         items.truncate(request.limit);
@@ -247,6 +255,9 @@ impl Client {
     }
 
     /// Fetches one review page.
+    ///
+    /// Returns an empty page when the application has no reviews in the requested
+    /// locale or does not exist (Google Play returns an empty list for both).
     ///
     /// # Errors
     ///

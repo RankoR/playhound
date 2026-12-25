@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 use crate::{
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_html, list_rpc, reviews_rpc, search_html, search_item, suggestions_rpc,
+        app_html, current_search_hero_html, list_rpc, reviews_rpc, search_html, search_item,
+        search_rpc, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -16,20 +17,19 @@ struct FakeBlockingTransport {
 
 impl FakeBlockingTransport {
     fn new(bodies: impl IntoIterator<Item = String>) -> Arc<Self> {
+        Self::with_responses(bodies.into_iter().map(|body| {
+            Ok(HttpResponse {
+                status: 200,
+                retry_after: None,
+                body,
+            })
+        }))
+    }
+
+    fn with_responses(responses: impl IntoIterator<Item = Result<HttpResponse>>) -> Arc<Self> {
         Arc::new(Self {
             requests: Mutex::new(Vec::new()),
-            responses: Mutex::new(
-                bodies
-                    .into_iter()
-                    .map(|body| {
-                        Ok(HttpResponse {
-                            status: 200,
-                            retry_after: None,
-                            body,
-                        })
-                    })
-                    .collect(),
-            ),
+            responses: Mutex::new(responses.into_iter().collect()),
         })
     }
 }
@@ -105,4 +105,89 @@ fn blocking_client_exercises_every_operation_without_network() {
     );
     assert_ne!(client.suggestions("example").unwrap(), Vec::<String>::new());
     assert_eq!(transport.requests.lock().unwrap().len(), 5);
+}
+
+#[test]
+fn blocking_search_deduplicates_continuation_pages_and_stops_when_no_new_apps_arrive() {
+    let transport = FakeBlockingTransport::new([
+        search_html(
+            vec![search_item(Some("com.example.one"), "First")],
+            Some("PAGE_2"),
+        ),
+        crate::test_support::fixtures::search_rpc(
+            vec![
+                search_item(Some("com.example.one"), "First Duplicate"),
+                search_item(Some("com.example.two"), "Second"),
+            ],
+            Some("PAGE_3"),
+        ),
+        crate::test_support::fixtures::search_rpc(
+            vec![search_item(Some("com.example.two"), "Second Duplicate")],
+            Some("PAGE_4"),
+        ),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let apps = client.search(SearchQuery::new("example").limit(5)).unwrap();
+    assert_eq!(apps.len(), 2);
+    assert_eq!(apps[0].app_id.as_str(), "com.example.one");
+    assert_eq!(apps[1].app_id.as_str(), "com.example.two");
+    assert_eq!(transport.requests.lock().unwrap().len(), 3);
+}
+
+#[test]
+fn blocking_search_follows_current_ds4_continuation_and_deduplicates() {
+    let transport = FakeBlockingTransport::new([
+        current_search_hero_html(
+            "com.example.hero",
+            true,
+            "com.example.card",
+            Some("PAGE_2"),
+            Some("TRACKING"),
+        ),
+        search_rpc(
+            vec![
+                search_item(Some("com.example.hero"), "Hero Duplicate"),
+                search_item(Some("com.example.card"), "Card Duplicate"),
+                search_item(Some("com.example.next"), "Next App"),
+            ],
+            None,
+        ),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let apps = client.search(SearchQuery::new("example").limit(3)).unwrap();
+    assert_eq!(apps.len(), 3);
+    assert_eq!(apps[0].app_id.as_str(), "com.example.hero");
+    assert_eq!(apps[0].developer_id.as_deref(), Some("HERO_DEV"));
+    assert_eq!(apps[1].app_id.as_str(), "com.example.card");
+    assert_eq!(apps[2].app_id.as_str(), "com.example.next");
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn blocking_search_returns_error_when_continuation_page_fails() {
+    let first = current_search_hero_html(
+        "com.example.hero",
+        true,
+        "com.example.card",
+        Some("PAGE_2"),
+        Some("TRACKING"),
+    );
+    let transport = FakeBlockingTransport::with_responses([
+        Ok(HttpResponse {
+            status: 200,
+            retry_after: None,
+            body: first,
+        }),
+        Ok(HttpResponse {
+            status: 500,
+            retry_after: None,
+            body: "server error".into(),
+        }),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let error = client
+        .search(SearchQuery::new("example").limit(5))
+        .unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::HttpStatus);
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }

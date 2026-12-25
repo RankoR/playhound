@@ -257,6 +257,9 @@ string_enum!(Category {
 });
 
 /// Optional child age range for list requests.
+///
+/// The current Google Play `vyAe2` top-charts RPC ignores the `age` query
+/// parameter, so this filter is sent on a best-effort basis.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgeRange {

@@ -100,6 +100,9 @@ impl ListQuery {
         }
     }
     /// Restricts family content to an age range.
+    ///
+    /// The current Google Play `vyAe2` top-charts RPC ignores the `age` query
+    /// parameter, so this filter is sent on a best-effort basis.
     pub fn age(mut self, age: AgeRange) -> Self {
         self.age = Some(age);
         self

@@ -6,4 +6,24 @@ fn parses_list_fixture() {
     assert_eq!(apps.len(), 1);
     assert_eq!(apps[0].app_id.as_str(), "com.example.listed");
     assert_eq!(apps[0].price.as_ref().unwrap().micros, 0);
+    assert_eq!(apps[0].developer_id, None);
+    assert_eq!(apps[0].summary.as_deref(), Some("Listed & great\r\nApp"));
+}
+
+#[test]
+fn empty_chart_returns_empty_vec() {
+    let inner = serde_json::json!([[null, null, null, [], false, ["TOKEN"]]]);
+    let apps = parse_list(&crate::test_support::fixtures::rpc("vyAe2", inner)).unwrap();
+    assert_eq!(apps, Vec::new());
+}
+
+#[test]
+fn invalid_list_root_is_unexpected_response() {
+    for inner in [
+        serde_json::json!([]),
+        serde_json::json!([[null, [[["unknown"]]]]]),
+    ] {
+        let error = parse_list(&crate::test_support::fixtures::rpc("vyAe2", inner)).unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
+    }
 }

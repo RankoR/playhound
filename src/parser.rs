@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use jiff::Timestamp;
-use scraper::{Html, Selector};
+use scraper::{Html, Node, Selector};
 use serde_json::Value;
 use url::Url;
 
@@ -106,6 +106,29 @@ pub(crate) fn at<'a>(value: &'a Value, path: &[usize]) -> Option<&'a Value> {
 
 pub(crate) fn text(value: &Value, path: &[usize]) -> Option<String> {
     at(value, path)?.as_str().map(ToOwned::to_owned)
+}
+
+pub(crate) fn html_to_plain_text(input: &str) -> String {
+    let fragment = Html::parse_fragment(input);
+    let mut output = String::with_capacity(input.len());
+    for node in fragment.tree.root().descendants() {
+        match node.value() {
+            Node::Text(text) => output.push_str(text),
+            Node::Element(element) if element.name() == "br" => {
+                output.push_str("\r\n");
+            }
+            _ => {}
+        }
+    }
+    output
+}
+
+pub(crate) fn plain_text(value: &Value, path: &[usize]) -> Option<String> {
+    text(value, path).map(|raw| html_to_plain_text(&raw))
+}
+
+pub(crate) fn nonempty_text(value: &Value, path: &[usize]) -> Option<String> {
+    text(value, path).filter(|raw| !raw.trim().is_empty())
 }
 
 pub(crate) fn unsigned(value: &Value, path: &[usize]) -> Option<u64> {

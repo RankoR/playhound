@@ -1,6 +1,8 @@
 use super::*;
 use crate::{
-    test_support::fixtures::{app_html, search_html, search_item, search_rpc},
+    test_support::fixtures::{
+        app_html, current_search_hero_html, search_html, search_item, search_rpc,
+    },
     transport::{HttpResponse, test_support::FakeTransport},
 };
 
@@ -162,6 +164,85 @@ async fn repeated_search_token_stops_pagination() {
         .await
         .unwrap();
     assert_eq!(apps.len(), 2);
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn search_deduplicates_continuation_pages_and_stops_when_no_new_apps_arrive() {
+    let first = search_html(
+        vec![search_item(Some("com.example.one"), "First")],
+        Some("PAGE_2"),
+    );
+    let second = search_rpc(
+        vec![
+            search_item(Some("com.example.one"), "First Duplicate"),
+            search_item(Some("com.example.two"), "Second"),
+        ],
+        Some("PAGE_3"),
+    );
+    let third = search_rpc(
+        vec![search_item(Some("com.example.two"), "Second Duplicate")],
+        Some("PAGE_4"),
+    );
+    let transport = FakeTransport::new([ok(first), ok(second), ok(third)]);
+    let client = Client::with_test_transport(transport.clone());
+    let apps = client
+        .search(SearchQuery::new("example").limit(5))
+        .await
+        .unwrap();
+    assert_eq!(apps.len(), 2);
+    assert_eq!(apps[0].app_id.as_str(), "com.example.one");
+    assert_eq!(apps[1].app_id.as_str(), "com.example.two");
+    assert_eq!(transport.requests.lock().unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn search_follows_current_ds4_continuation_and_deduplicates() {
+    let first = current_search_hero_html(
+        "com.example.hero",
+        true,
+        "com.example.card",
+        Some("PAGE_2"),
+        Some("TRACKING"),
+    );
+    let second = search_rpc(
+        vec![
+            search_item(Some("com.example.hero"), "Hero Duplicate"),
+            search_item(Some("com.example.card"), "Card Duplicate"),
+            search_item(Some("com.example.next"), "Next App"),
+        ],
+        None,
+    );
+    let transport = FakeTransport::new([ok(first), ok(second)]);
+    let client = Client::with_test_transport(transport.clone());
+    let apps = client
+        .search(SearchQuery::new("example").limit(3))
+        .await
+        .unwrap();
+    assert_eq!(apps.len(), 3);
+    assert_eq!(apps[0].app_id.as_str(), "com.example.hero");
+    assert_eq!(apps[0].developer_id.as_deref(), Some("HERO_DEV"));
+    assert_eq!(apps[1].app_id.as_str(), "com.example.card");
+    assert_eq!(apps[2].app_id.as_str(), "com.example.next");
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn search_returns_error_when_continuation_page_fails() {
+    let first = current_search_hero_html(
+        "com.example.hero",
+        true,
+        "com.example.card",
+        Some("PAGE_2"),
+        Some("TRACKING"),
+    );
+    let transport = FakeTransport::new([ok(first), ok_status(500, "server error")]);
+    let client = Client::with_test_transport(transport.clone());
+    let error = client
+        .search(SearchQuery::new("example").limit(5))
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::HttpStatus);
     assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }
 

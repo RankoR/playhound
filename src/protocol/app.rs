@@ -6,7 +6,10 @@ use crate::{
 pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
     let data = parser::parse_html_data(html)?;
     let ds5 = data.get("ds:5").ok_or_else(|| {
-        if html.contains("not found") || html.contains("We're sorry") {
+        if html.contains("id=\"error-section\"")
+            || html.contains("not found")
+            || html.contains("We're sorry")
+        {
             Error::AppNotFound {
                 app_id: requested_id.to_string(),
             }
@@ -26,10 +29,8 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
     );
     let is_free = price.as_ref().map(Money::is_free);
     let description_html =
-        parser::text(root, &[72, 0, 1]).or_else(|| parser::text(root, &[12, 0, 0, 1]));
-    let description = description_html
-        .as_ref()
-        .map(|value| value.replace("<br>", "\r\n"));
+        parser::nonempty_text(root, &[12, 0, 0, 1]).or_else(|| parser::text(root, &[72, 0, 1]));
+    let description = description_html.as_deref().map(parser::html_to_plain_text);
 
     let overview = AppOverview {
         store_url: store_url(&requested_id),
@@ -42,7 +43,7 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         score_text: parser::text(root, &[51, 0, 0]),
         price,
         is_free,
-        summary: parser::text(root, &[73, 0, 1]),
+        summary: parser::plain_text(root, &[73, 0, 1]),
     };
 
     let screenshot_urls = parser::at(root, &[78, 0])
@@ -62,12 +63,13 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         ratings: parser::unsigned(root, &[51, 2, 1]),
         reviews: parser::unsigned(root, &[51, 3, 1]),
         histogram: histogram(root),
-        available: parser::boolean(root, &[18, 0]),
-        offers_in_app_purchases: parser::boolean(root, &[19, 0]),
-        android_version: parser::text(root, &[140, 1, 1, 0, 0, 1]),
+        available: available(root),
+        offers_in_app_purchases: offers_in_app_purchases(root),
+        android_version: parser::nonempty_text(root, &[140, 1, 1, 0, 0, 1]),
         developer_email: parser::text(root, &[69, 1, 0]),
         developer_website: parser::url(root, &[69, 0, 5, 2]),
-        developer_address: parser::text(root, &[69, 2, 0]),
+        developer_address: parser::nonempty_text(root, &[69, 2, 0])
+            .or_else(|| parser::nonempty_text(root, &[69, 4, 2, 0])),
         privacy_policy: parser::url(root, &[99, 0, 5, 2]),
         genre: parser::text(root, &[79, 0, 0, 0]),
         genre_id: parser::text(root, &[79, 0, 0, 2]),
@@ -78,9 +80,27 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         released: parser::text(root, &[10, 0]),
         updated: parser::timestamp(root, &[145, 0, 1, 0]),
         version: parser::text(root, &[140, 0, 0, 0]),
-        recent_changes: parser::text(root, &[144, 1, 1]),
+        recent_changes: parser::plain_text(root, &[144, 1, 1]),
         comments: Vec::new(),
     })
+}
+
+fn available(root: &serde_json::Value) -> Option<bool> {
+    parser::boolean(root, &[18, 0]).or_else(|| {
+        parser::at(root, &[18])
+            .and_then(serde_json::Value::as_array)
+            .map(|items| !items.is_empty())
+    })
+}
+
+fn offers_in_app_purchases(root: &serde_json::Value) -> Option<bool> {
+    let slot = parser::at(root, &[19])?;
+    if slot.is_null() {
+        return Some(false);
+    }
+    parser::boolean(slot, &[0])
+        .or_else(|| parser::text(slot, &[0]).map(|text| !text.trim().is_empty()))
+        .or_else(|| slot.as_array().map(|items| !items.is_empty()))
 }
 
 fn histogram(root: &serde_json::Value) -> Option<RatingHistogram> {

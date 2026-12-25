@@ -10,6 +10,7 @@ fn parses_complete_sanitized_app_fixture() {
     assert_eq!(app.overview.title, "Example App");
     assert_eq!(app.description.as_deref(), Some("Line one\r\nLine two"));
     assert_eq!(app.overview.price.as_ref().unwrap().micros, 1_990_000);
+    assert_eq!(app.android_version.as_deref(), Some("7.0"));
     assert_eq!(app.histogram.as_ref().unwrap().five_star, 5);
     assert_eq!(app.screenshot_urls[0].host_str(), Some("example.invalid"));
 }
@@ -18,4 +19,225 @@ fn parses_complete_sanitized_app_fixture() {
 fn structural_drift_is_not_reported_as_not_found() {
     let error = parse_app("<html></html>", AppId::new("com.example.app").unwrap()).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
+}
+
+#[test]
+fn localized_error_section_is_reported_as_not_found() {
+    let html = r#"<html><body><div id="error-section">Страница не найдена.</div></body></html>"#;
+    let error = parse_app(html, AppId::new("com.example.missing").unwrap()).unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::NotFound);
+}
+
+#[test]
+fn maps_availability_slot_array_variants() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+    use serde_json::json;
+
+    let mut unavailable_root = app_root();
+    set_path(&mut unavailable_root, &[18], json!([]));
+    let unavailable = parse_app(
+        &app_html_from_root(unavailable_root),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(unavailable.available, Some(false));
+
+    let mut available_root = app_root();
+    set_path(&mut available_root, &[18], json!([2]));
+    let available = parse_app(
+        &app_html_from_root(available_root),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(available.available, Some(true));
+}
+
+#[test]
+fn parses_current_and_legacy_in_app_purchase_variants() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+    use serde_json::json;
+
+    let mut range_root = app_root();
+    set_path(
+        &mut range_root,
+        &[19],
+        json!(["$0.99 - $49.99 per item", [0]]),
+    );
+    assert_eq!(
+        parse_app(
+            &app_html_from_root(range_root),
+            AppId::new("com.example.app").unwrap()
+        )
+        .unwrap()
+        .offers_in_app_purchases,
+        Some(true)
+    );
+
+    let mut null_root = app_root();
+    set_path(&mut null_root, &[19], serde_json::Value::Null);
+    assert_eq!(
+        parse_app(
+            &app_html_from_root(null_root),
+            AppId::new("com.example.app").unwrap()
+        )
+        .unwrap()
+        .offers_in_app_purchases,
+        Some(false)
+    );
+
+    let mut legacy_true_root = app_root();
+    set_path(&mut legacy_true_root, &[19, 0], json!(1));
+    assert_eq!(
+        parse_app(
+            &app_html_from_root(legacy_true_root),
+            AppId::new("com.example.app").unwrap()
+        )
+        .unwrap()
+        .offers_in_app_purchases,
+        Some(true)
+    );
+
+    let mut legacy_false_root = app_root();
+    set_path(&mut legacy_false_root, &[19, 0], json!(0));
+    assert_eq!(
+        parse_app(
+            &app_html_from_root(legacy_false_root),
+            AppId::new("com.example.app").unwrap()
+        )
+        .unwrap()
+        .offers_in_app_purchases,
+        Some(false)
+    );
+}
+
+#[test]
+fn does_not_report_target_sdk_slot_as_android_version() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+    use serde_json::json;
+
+    // [140, 1, 0] holds the target SDK (or variant SDK) and must not be
+    // reported as the minimum required Android version.
+    for target_slot in [json!([[28, "9"]]), json!([[35]])] {
+        let mut root = app_root();
+        set_path(
+            &mut root,
+            &[140],
+            json!([[null, []], [target_slot, [null, []]]]),
+        );
+        let app = parse_app(
+            &app_html_from_root(root),
+            AppId::new("com.example.app").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(app.android_version, None);
+    }
+
+    let mut min_os_root = app_root();
+    set_path(
+        &mut min_os_root,
+        &[140],
+        json!([[[["1.0"]]], [[[36]], [[[26, "8.0"]]]]]),
+    );
+    assert_eq!(
+        parse_app(
+            &app_html_from_root(min_os_root),
+            AppId::new("com.example.app").unwrap(),
+        )
+        .unwrap()
+        .android_version
+        .as_deref(),
+        Some("8.0")
+    );
+
+    for empty in ["", "   "] {
+        let mut empty_root = app_root();
+        set_path(&mut empty_root, &[140, 1, 1, 0, 0, 1], json!(empty));
+        assert_eq!(
+            parse_app(
+                &app_html_from_root(empty_root),
+                AppId::new("com.example.app").unwrap(),
+            )
+            .unwrap()
+            .android_version,
+            None
+        );
+    }
+}
+
+#[test]
+fn falls_back_to_legal_developer_address_when_primary_slot_is_null() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+    use serde_json::json;
+
+    let mut fallback_root = app_root();
+    set_path(&mut fallback_root, &[69, 2], serde_json::Value::Null);
+    set_path(
+        &mut fallback_root,
+        &[69, 4],
+        json!([
+            "Example Corp",
+            ["legal@example.invalid"],
+            ["1 Example Way\nExample City"]
+        ]),
+    );
+    let fallback_app = parse_app(
+        &app_html_from_root(fallback_root),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        fallback_app.developer_address.as_deref(),
+        Some("1 Example Way\nExample City")
+    );
+
+    let mut primary_root = app_root();
+    set_path(
+        &mut primary_root,
+        &[69, 4],
+        json!([
+            "Example Corp",
+            ["legal@example.invalid"],
+            ["1 Example Way\nExample City"]
+        ]),
+    );
+    let primary_app = parse_app(
+        &app_html_from_root(primary_root),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        primary_app.developer_address.as_deref(),
+        Some("Example address")
+    );
+}
+
+#[test]
+fn prefers_localized_description_and_decodes_html_text_fields() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+    use serde_json::json;
+
+    let mut root = app_root();
+    set_path(
+        &mut root,
+        &[12, 0, 0, 1],
+        json!("Translated &amp; <b>bold</b><br>It&#39;s live"),
+    );
+    set_path(&mut root, &[73, 0, 1], json!("Fast &amp; reliable"));
+    set_path(&mut root, &[144, 1, 1], json!("What&#39;s new<br>Fixes"));
+
+    let app = parse_app(
+        &app_html_from_root(root),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        app.description_html.as_deref(),
+        Some("Translated &amp; <b>bold</b><br>It&#39;s live")
+    );
+    assert_eq!(
+        app.description.as_deref(),
+        Some("Translated & bold\r\nIt's live")
+    );
+    assert_eq!(app.overview.summary.as_deref(), Some("Fast & reliable"));
+    assert_eq!(app.recent_changes.as_deref(), Some("What's new\r\nFixes"));
 }

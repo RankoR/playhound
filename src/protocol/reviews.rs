@@ -2,8 +2,17 @@ use crate::{DeveloperReply, Error, Page, PageToken, Result, Review, parser};
 
 pub(crate) fn parse_reviews(input: &str) -> Result<Page<Review>> {
     let data = parser::parse_rpc_response(input, "UsvDTd")?;
-    let reviews = parser::at(&data, &[0])
-        .and_then(serde_json::Value::as_array)
+    let root = data
+        .as_array()
+        .ok_or_else(|| Error::unexpected("reviews", "invalid review-list root"))?;
+    let Some(reviews) = root.first().filter(|value| !value.is_null()) else {
+        return Ok(Page {
+            items: Vec::new(),
+            next_page_token: None,
+        });
+    };
+    let reviews = reviews
+        .as_array()
         .ok_or_else(|| Error::unexpected("reviews", "invalid review-list root"))?;
     let next_page_token = parser::text(&data, &[1, 1]).and_then(|value| PageToken::new(value).ok());
     let items = reviews

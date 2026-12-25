@@ -10,12 +10,20 @@ pub(crate) fn store_url(app_id: &AppId) -> Url {
     .expect("validated app ID always creates a valid URL")
 }
 
+pub(crate) fn query_param(raw: &str, key: &str) -> Option<String> {
+    let base = Url::parse("https://play.google.com").expect("static base URL is valid");
+    let url = base.join(raw).ok()?;
+    url.query_pairs()
+        .find_map(|(name, value)| (name == key && !value.is_empty()).then(|| value.into_owned()))
+}
+
 pub(crate) fn developer_id(raw: Option<String>) -> Option<String> {
-    raw.map(|value| {
-        value
-            .split_once("id=")
-            .map_or(value.clone(), |(_, id)| id.to_owned())
-    })
+    let value = raw?;
+    if value.contains('?') {
+        query_param(&value, "id")
+    } else {
+        (!value.trim().is_empty()).then_some(value)
+    }
 }
 
 pub(crate) fn money(
@@ -53,7 +61,39 @@ pub(crate) fn search_overview(item: &Value) -> Option<AppOverview> {
         score_text: parser::text(item, &[6, 0, 2, 1, 0]),
         price,
         is_free,
-        summary: parser::text(item, &[4, 1, 1, 1, 1]),
+        summary: parser::plain_text(item, &[4, 1, 1, 1, 1]),
+    })
+}
+
+pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
+    let details = parser::at(hero, &[16, 2])?;
+    let raw_id = parser::at(hero, &[16, 3])
+        .and_then(|map| map.get("12"))
+        .and_then(|value| parser::text(value, &[0, 0]))
+        .or_else(|| {
+            parser::text(hero, &[17, 0, 0, 4, 2]).and_then(|raw| query_param(&raw, "id"))
+        })?;
+    let app_id = AppId::new(raw_id).ok()?;
+    let title = parser::text(details, &[0, 0])?;
+    let price = money(
+        details,
+        &[57, 0, 0, 0, 0, 1, 0, 0],
+        &[57, 0, 0, 0, 0, 1, 0, 1],
+        &[57, 0, 0, 0, 0, 1, 0, 2],
+    );
+    let is_free = price.as_ref().map(Money::is_free);
+    Some(AppOverview {
+        store_url: store_url(&app_id),
+        app_id,
+        title,
+        icon_url: parser::url(details, &[95, 0, 3, 2]),
+        developer: parser::text(details, &[68, 0]),
+        developer_id: developer_id(parser::text(details, &[68, 1, 4, 2])),
+        score: parser::float(details, &[51, 0, 1]),
+        score_text: parser::text(details, &[51, 0, 0]),
+        price,
+        is_free,
+        summary: parser::plain_text(details, &[73, 0, 1]),
     })
 }
 
@@ -69,11 +109,16 @@ pub(crate) fn card_overview(raw: &Value) -> Option<AppOverview> {
         title,
         icon_url: parser::url(item, &[1, 3, 2]),
         developer: parser::text(item, &[14]),
-        developer_id: developer_id(parser::text(item, &[14])),
+        // Cards in ds:4 and vyAe2 carry no developer ID or developer URL.
+        developer_id: None,
         score: parser::float(item, &[4, 1]),
         score_text: parser::text(item, &[4, 0]),
         price,
         is_free,
-        summary: parser::text(item, &[13, 1]),
+        summary: parser::plain_text(item, &[13, 1]),
     })
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/protocol_common.rs"]
+mod tests;
