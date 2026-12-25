@@ -370,7 +370,7 @@ pub struct AppOverview {
     pub developer: Option<String>,
     /// Google Play developer identifier, when present.
     pub developer_id: Option<String>,
-    /// Numeric average score, when present.
+    /// Numeric average score in the requested country, when present.
     pub score: Option<f64>,
     /// Localized score text, when present.
     pub score_text: Option<String>,
@@ -399,11 +399,13 @@ pub struct AppDetails {
     pub min_installs: Option<u64>,
     /// Upper estimate of the install count.
     pub max_installs: Option<u64>,
-    /// Total rating count.
+    /// Total rating count over all countries.
     pub ratings: Option<u64>,
-    /// Total written-review count.
+    /// Written-review count in the requested country.
     pub reviews: Option<u64>,
-    /// Rating distribution by star value.
+    /// Rating distribution by star value in the requested country.
+    ///
+    /// Google scales the national distribution to the global rating count.
     pub histogram: Option<RatingHistogram>,
     /// Whether the application is available in the selected locale.
     pub available: Option<bool>,

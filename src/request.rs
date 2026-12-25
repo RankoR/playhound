@@ -150,12 +150,15 @@ impl ReviewQuery {
         self.sort = sort;
         self
     }
-    /// Sets the number of reviews requested for this page.
+    /// Sets the number of reviews requested for this page, from 1 through 4500.
     pub fn page_size(mut self, page_size: usize) -> Self {
         self.page_size = page_size;
         self
     }
     /// Continues from an opaque token returned by an earlier page.
+    ///
+    /// Keep the sort order of the earlier page: Google Play rejects a token
+    /// that was issued for another order.
     pub fn page_token(mut self, page_token: PageToken) -> Self {
         self.page_token = Some(page_token);
         self
@@ -217,5 +220,19 @@ pub(crate) fn validate_limit(field: &'static str, value: usize) -> crate::Result
         ))
     } else {
         Ok(())
+    }
+}
+
+/// Largest review page the storefront accepts; one more is rejected.
+const MAX_REVIEW_PAGE_SIZE: usize = 4500;
+
+pub(crate) fn validate_review_page_size(value: usize) -> crate::Result<()> {
+    if (1..=MAX_REVIEW_PAGE_SIZE).contains(&value) {
+        Ok(())
+    } else {
+        Err(crate::Error::invalid(
+            "review page size",
+            format!("must be between 1 and {MAX_REVIEW_PAGE_SIZE}"),
+        ))
     }
 }

@@ -1,7 +1,7 @@
 use crate::{DeveloperReply, Error, Page, PageToken, Result, Review, parser};
 
 pub(crate) fn parse_reviews(input: &str) -> Result<Page<Review>> {
-    let data = parser::parse_rpc_response(input, "UsvDTd")?;
+    let data = parser::parse_rpc_response(input, "UsvDTd", "reviews")?;
     if !data.is_array() {
         return Err(Error::unexpected("reviews", "invalid review-list root"));
     }

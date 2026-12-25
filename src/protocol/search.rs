@@ -91,7 +91,7 @@ fn parse_current_search(root: &serde_json::Value) -> Option<(Vec<AppOverview>, O
 }
 
 pub(crate) fn parse_search_page(input: &str) -> Result<(Vec<AppOverview>, Option<PageToken>)> {
-    let data = parser::parse_rpc_response(input, "qnKhOb")?;
+    let data = parser::parse_rpc_response(input, "qnKhOb", "search")?;
     let items = parser::at(&data, &[0, 0, 0])
         .and_then(serde_json::Value::as_array)
         .ok_or_else(|| Error::unexpected("search", "invalid continuation items"))?;

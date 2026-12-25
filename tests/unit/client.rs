@@ -254,3 +254,28 @@ fn ok_status(status: u16, body: &str) -> Result<HttpResponse> {
         body: body.into(),
     })
 }
+
+#[tokio::test]
+async fn review_page_size_is_validated_before_transmission() {
+    let transport = FakeTransport::new([]);
+    let client = Client::with_test_transport(transport.clone());
+    for page_size in [0, 4501] {
+        let error = client
+            .reviews(ReviewQuery::new("com.example.app").page_size(page_size))
+            .await
+            .unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn rejected_review_call_reports_the_rpc_status() {
+    let body = r#"[["wrb.fr","UsvDTd",null,null,null,[5],"generic"]]"#;
+    let client = Client::with_test_transport(FakeTransport::new([ok(body.into())]));
+    let error = client
+        .reviews(ReviewQuery::new("com.example.app"))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, Error::RpcStatus { code: 5, .. }));
+}

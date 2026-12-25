@@ -22,6 +22,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Fields that Google folds into the trailing object of a sparse record are read.
   Most less popular applications use that form, and previously lost `updated`,
   `version`, `android_version`, `recent_changes`, and other late fields.
+- Calls that Google rejects inside an HTTP 200 response return the new
+  `Error::RpcStatus` with the status code instead of a misleading
+  `UnexpectedResponse`; `ErrorKind::RpcStatus` maps to CLI exit status 5.
+- A review page size above 4500, which Google always rejects, fails validation
+  before transmission.
+- Document that `NotFound` also covers applications blocked in the requested
+  country, and which rating numbers depend on the country.
 
 ## [0.2.0] - 2026-12-25
 

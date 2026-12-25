@@ -6,12 +6,15 @@ use std::time::Duration;
 pub enum ErrorKind {
     /// Caller-provided input was invalid.
     InvalidInput,
-    /// The requested application does not exist.
+    /// The requested application does not exist, was removed, or is blocked in
+    /// the requested country.
     NotFound,
     /// Google Play asked the caller to slow down.
     RateLimited,
     /// An HTTP request failed with a non-success status.
     HttpStatus,
+    /// Google Play answered over HTTP but rejected the storefront call.
+    RpcStatus,
     /// A connection, DNS, TLS, or timeout error occurred.
     Transport,
     /// The response exceeded the configured size bound.
@@ -38,6 +41,12 @@ pub enum Error {
     },
 
     /// Application not found.
+    ///
+    /// Google Play gives the same answer for an ID that never existed, for a
+    /// removed application, and for one that is blocked in the requested
+    /// country. Try another country before treating the application as gone.
+    /// An application that is merely not offered in a country usually still has
+    /// a listing there, with [`available`](crate::AppDetails::available) false.
     #[error("application not found: {app_id}")]
     AppNotFound {
         /// Requested application ID.
@@ -56,6 +65,20 @@ pub enum Error {
     HttpStatus {
         /// Numeric HTTP status.
         status: u16,
+    },
+
+    /// The storefront rejected a call that arrived with HTTP status 200.
+    ///
+    /// The code follows the canonical gRPC numbering, but Google does not use it
+    /// strictly: 5 (not found) is also the answer to an invalid page token or
+    /// another invalid argument. The code alone does not prove that an
+    /// application is missing.
+    #[error("{operation} request rejected with RPC status {code}{}", rpc_status_name(*code))]
+    RpcStatus {
+        /// Operation being requested.
+        operation: &'static str,
+        /// Canonical status code.
+        code: u32,
     },
 
     /// Network or TLS failure.
@@ -106,6 +129,7 @@ impl Error {
             Self::AppNotFound { .. } => ErrorKind::NotFound,
             Self::RateLimited { .. } => ErrorKind::RateLimited,
             Self::HttpStatus { .. } => ErrorKind::HttpStatus,
+            Self::RpcStatus { .. } => ErrorKind::RpcStatus,
             Self::Transport { .. } => ErrorKind::Transport,
             Self::ResponseTooLarge { .. } => ErrorKind::ResponseTooLarge,
             Self::UnexpectedResponse { .. } => ErrorKind::UnexpectedResponse,
@@ -126,6 +150,17 @@ impl Error {
             operation,
             message: message.into(),
         }
+    }
+}
+
+const fn rpc_status_name(code: u32) -> &'static str {
+    match code {
+        3 => " (invalid argument)",
+        5 => " (not found)",
+        7 => " (permission denied)",
+        13 => " (internal)",
+        16 => " (unauthenticated)",
+        _ => "",
     }
 }
 
