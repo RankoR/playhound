@@ -62,9 +62,9 @@ storefront provides one. The current storefront normally returns at most about
 30 search results and may provide no continuation token, so a requested limit
 is an upper bound rather than a guaranteed result count.
 
-Collections support top-free, top-paid, and top-grossing lists, all modeled
-categories, child age filters, and forward-compatible custom collection and
-category values.
+Collections support the top-free, top-paid, top-grossing, new-free, new-paid,
+and trending charts, all modeled categories, child age filters, and
+forward-compatible custom collection and category values.
 
 ## Installation
 
@@ -228,6 +228,12 @@ Supported collection values:
 | `Collection::TopFree` | `topselling_free` |
 | `Collection::TopPaid` | `topselling_paid` |
 | `Collection::TopGrossing` | `topgrossing` |
+| `Collection::TopNewFree` | `topselling_new_free` |
+| `Collection::TopNewPaid` | `topselling_new_paid` |
+| `Collection::Trending` | `movers_shakers` |
+
+Google fills `topselling_new_paid` for few categories and leaves it empty for
+the rest.
 
 Supported age values, which restrict a chart to applications for children of
 that age:
@@ -295,6 +301,13 @@ GAME_SPORTS
 GAME_STRATEGY
 GAME_TRIVIA
 GAME_WORD
+FAMILY_ACTION
+FAMILY_BRAINGAMES
+FAMILY_CREATE
+FAMILY_EDUCATION
+FAMILY_MUSICVIDEO
+FAMILY_PRETEND
+ANDROID_AUTO_PROJECTED
 ```
 
 `Collection` and `Category` are forward-compatible. Unknown printable

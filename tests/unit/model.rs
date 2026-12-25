@@ -55,3 +55,27 @@ fn unknown_fields_do_not_break_non_exhaustive_model_deserialization() {
     let app: AppOverview = serde_json::from_value(value).unwrap();
     assert_eq!(app.app_id.as_str(), "com.example.app");
 }
+
+#[test]
+fn new_charts_and_categories_have_typed_values() {
+    for (wire, collection) in [
+        ("topselling_new_free", Collection::TopNewFree),
+        ("topselling_new_paid", Collection::TopNewPaid),
+        ("movers_shakers", Collection::Trending),
+    ] {
+        assert_eq!(wire.parse::<Collection>().unwrap(), collection);
+        assert_eq!(collection.as_str(), wire);
+    }
+    for (wire, category) in [
+        ("FAMILY_ACTION", Category::FamilyAction),
+        ("FAMILY_BRAINGAMES", Category::FamilyBrainGames),
+        ("FAMILY_CREATE", Category::FamilyCreate),
+        ("FAMILY_EDUCATION", Category::FamilyEducation),
+        ("FAMILY_MUSICVIDEO", Category::FamilyMusicVideo),
+        ("FAMILY_PRETEND", Category::FamilyPretend),
+        ("ANDROID_AUTO_PROJECTED", Category::AndroidAuto),
+    ] {
+        assert_eq!(wire.parse::<Category>().unwrap(), category);
+        assert_eq!(category.as_str(), wire);
+    }
+}

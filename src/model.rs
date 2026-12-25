@@ -228,6 +228,9 @@ string_enum!(Collection {
     TopFree => "topselling_free",
     TopPaid => "topselling_paid",
     TopGrossing => "topgrossing",
+    TopNewFree => "topselling_new_free",
+    TopNewPaid => "topselling_new_paid",
+    Trending => "movers_shakers",
 });
 
 string_enum!(Category {
@@ -254,6 +257,10 @@ string_enum!(Category {
     GameRolePlaying => "GAME_ROLE_PLAYING", GameSimulation => "GAME_SIMULATION",
     GameSports => "GAME_SPORTS", GameStrategy => "GAME_STRATEGY",
     GameTrivia => "GAME_TRIVIA", GameWord => "GAME_WORD",
+    FamilyAction => "FAMILY_ACTION", FamilyBrainGames => "FAMILY_BRAINGAMES",
+    FamilyCreate => "FAMILY_CREATE", FamilyEducation => "FAMILY_EDUCATION",
+    FamilyMusicVideo => "FAMILY_MUSICVIDEO", FamilyPretend => "FAMILY_PRETEND",
+    AndroidAuto => "ANDROID_AUTO_PROJECTED",
 });
 
 /// Optional child age range for list requests.
