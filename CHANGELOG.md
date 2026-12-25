@@ -112,6 +112,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   and major updates of an application with their dates.
 - Add `Client::stories` and `playhound stories`, which list the stories by the
   Google Play editors that feature an application.
+- Add `chart_rank`, `tags`, `content_descriptors`, `interactive_elements`,
+  `children`, and `is_government` to `AppDetails`: the position in a chart, the
+  tags of a game, the details of the content rating, the ages of an audience of
+  children with the approval by teachers, and the badge of a government.
 
 ## [0.2.0] - 2026-12-25
 

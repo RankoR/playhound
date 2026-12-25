@@ -23,12 +23,12 @@ pub use config::{Proxy, RetryPolicy};
 pub use error::{Error, ErrorKind, Result};
 pub use model::{
     AgeRange, AnswerValue, AppCluster, AppDetails, AppEvent, AppEventKind, AppId, AppOverview,
-    Availability, Category, CategoryInfo, Collection, Country, DataCategory, DataPurpose,
-    DataSafety, DataType, DeclaredData, DescriptionTranslation, Developer, DeveloperReply,
-    DeviceType, EditorialStory, HomeRow, Language, Locale, Money, Page, PageToken, PcVersion,
-    PermissionGroup, PriceFilter, Promotion, RatingHistogram, Review, ReviewAnswer,
-    ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate, SitemapEntry,
-    SitemapFile, SitemapKind, SystemRequirement, WearOsSupport,
+    Availability, Category, CategoryInfo, ChartRank, ChildrenAudience, Collection, Country,
+    DataCategory, DataPurpose, DataSafety, DataType, DeclaredData, DescriptionTranslation,
+    Developer, DeveloperReply, DeviceType, EditorialStory, HomeRow, Language, Locale, Money, Page,
+    PageToken, PcVersion, PermissionGroup, PriceFilter, Promotion, RatingHistogram, Review,
+    ReviewAnswer, ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate,
+    SitemapEntry, SitemapFile, SitemapKind, SystemRequirement, Tag, TeacherNote, WearOsSupport,
 };
 pub use request::{
     AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, HomeQuery, ListQuery,

@@ -7,6 +7,7 @@ mod data_safety;
 mod developer;
 mod events;
 mod home;
+mod labels;
 mod list;
 mod permissions;
 mod promotion;

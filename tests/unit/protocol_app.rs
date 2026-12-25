@@ -188,6 +188,25 @@ fn reads_the_ads_declaration() {
 }
 
 #[test]
+fn reads_the_content_rating_details_and_the_government_badge() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+
+    let app_id = AppId::new("com.example.app").unwrap();
+    let mut root = app_root();
+    let app = parse_app_html(&app_html_from_root(root.clone()), app_id.clone()).unwrap();
+    assert_eq!(app.content_descriptors.as_deref(), Some("Violence, Blood"));
+    assert_eq!(app.interactive_elements.as_deref(), Some("Users Interact"));
+    assert_eq!(app.is_government, Some(true));
+    for path in [&[9, 2][..], &[9, 3], &[168]] {
+        set_path(&mut root, path, serde_json::Value::Null);
+    }
+    let app = parse_app_html(&app_html_from_root(root), app_id).unwrap();
+    assert_eq!(app.content_descriptors, None);
+    assert_eq!(app.interactive_elements, None);
+    assert_eq!(app.is_government, Some(false));
+}
+
+#[test]
 fn does_not_report_target_sdk_slot_as_android_version() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
     use serde_json::json;

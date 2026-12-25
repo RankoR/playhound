@@ -8,11 +8,13 @@ use crate::{Error, Result};
 
 mod compatibility;
 mod data_safety;
+mod labels;
 mod permissions;
 mod signing;
 
 pub use compatibility::{PcVersion, SystemRequirement, WearOsSupport};
 pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
+pub use labels::{ChartRank, ChildrenAudience, Tag, TeacherNote};
 pub use permissions::PermissionGroup;
 pub use signing::SigningCertificate;
 
@@ -306,6 +308,15 @@ impl AgeRange {
             Self::NineAndUp => 4,
         }
     }
+
+    pub(crate) const fn from_wire(value: u64) -> Option<Self> {
+        match value {
+            2 => Some(Self::FiveAndUnder),
+            3 => Some(Self::SixToEight),
+            4 => Some(Self::NineAndUp),
+            _ => None,
+        }
+    }
 }
 
 /// Review ordering.
@@ -589,6 +600,29 @@ pub struct AppDetails {
     /// `None` when there is none, or when it is not offered there.
     #[serde(default)]
     pub pc_version: Option<PcVersion>,
+    /// Position in a chart of the requested country, for the applications where
+    /// Google Play shows one.
+    #[serde(default)]
+    pub chart_rank: Option<ChartRank>,
+    /// Tags in listing order. Google Play gives them to games only, and not to
+    /// all of them.
+    #[serde(default)]
+    pub tags: Vec<Tag>,
+    /// Localized reasons for the content rating, for example
+    /// `Violence, Blood`.
+    #[serde(default)]
+    pub content_descriptors: Option<String>,
+    /// Localized interactive elements, for example
+    /// `Users Interact, In-App Purchases`.
+    #[serde(default)]
+    pub interactive_elements: Option<String>,
+    /// Ages and teacher approval, when children are an audience of the
+    /// application.
+    #[serde(default)]
+    pub children: Option<ChildrenAudience>,
+    /// Whether the listing has the badge for applications of a government.
+    #[serde(default)]
+    pub is_government: Option<bool>,
     /// Whether the details come from the page of the website.
     ///
     /// PlayHound reads that page when Google refuses the details call. The page
