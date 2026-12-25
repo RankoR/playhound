@@ -110,6 +110,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   their identifier.
 - Add `Client::events` and `playhound events`, which read the events, offers,
   and major updates of an application with their dates.
+- Add `Client::stories` and `playhound stories`, which list the stories by the
+  Google Play editors that feature an application.
 
 ## [0.2.0] - 2026-12-25
 

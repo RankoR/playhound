@@ -1034,6 +1034,25 @@ pub struct AppEvent {
     pub image_url: Option<Url>,
 }
 
+/// A story by the Google Play editors that features an application.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct EditorialStory {
+    /// Google Play story identifier.
+    pub id: String,
+    /// Google Play page of the story.
+    pub url: Url,
+    /// Localized title.
+    pub title: String,
+    /// Localized subtitle, when present.
+    pub subtitle: Option<String>,
+    /// Localized name of the section, for example `From the editors`, when
+    /// present.
+    pub label: Option<String>,
+    /// Image URL, when present.
+    pub image_url: Option<Url>,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;

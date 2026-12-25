@@ -4,9 +4,9 @@ use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
     AppDetails, AppEvent, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer,
-    DeveloperAppsQuery, DeveloperRequest, Error, HomeQuery, HomeRow, ListQuery, Locale, Page,
-    PromotionQuery, Proxy, Result, RetryPolicy, Review, ReviewQuery, ReviewVersion, SearchQuery,
-    SimilarQuery, SitemapEntry, SitemapFile, SuggestionQuery,
+    DeveloperAppsQuery, DeveloperRequest, EditorialStory, Error, HomeQuery, HomeRow, ListQuery,
+    Locale, Page, PromotionQuery, Proxy, Result, RetryPolicy, Review, ReviewQuery, ReviewVersion,
+    SearchQuery, SimilarQuery, SitemapEntry, SitemapFile, SuggestionQuery,
     config::ClientConfig,
     operation::{
         AppsOperation, ClusterOperation, ClusterSource, EventsOperation, HomeOperation, Operation,
@@ -524,6 +524,27 @@ impl Client {
         let app_id = validate_app_id(&request.app_id)?;
         let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
         self.run(EventsOperation::new(app_id, locale)).await
+    }
+
+    /// Fetches the stories by the Google Play editors that feature an application.
+    ///
+    /// Google Play changes the order of the stories from call to call.
+    ///
+    /// The list is empty when no story features the application in the requested
+    /// country or when it does not exist (Google Play returns an empty list for
+    /// both). A story that cannot be read is left out with a warning, unless none
+    /// can be read.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response.
+    pub async fn stories(&self, request: impl Into<AppRequest>) -> Result<Vec<EditorialStory>> {
+        let request = request.into();
+        let app_id = validate_app_id(&request.app_id)?;
+        let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
+        let wire = protocol::stories_request(&app_id, locale);
+        protocol::parse_stories(&self.execute(wire).await?)
     }
 
     async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

@@ -6,7 +6,7 @@ use crate::{
         current_search_html, developer_apps_rpc, developer_record, developer_rpc, event,
         event_list_rpc, events_rpc, home_row, home_rpc, promotion_page_rpc, promotion_rpc,
         rejected_rpc, robots_txt, search_card, search_page_rpc, search_rpc, similar_rpc,
-        sitemap_index_xml, sitemap_xml,
+        sitemap_index_xml, sitemap_xml, stories_rpc, story,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -206,6 +206,17 @@ async fn events_loads_the_details_in_the_requested_locale() {
     }
 }
 
+#[tokio::test]
+async fn stories_uses_the_requested_locale() {
+    let transport = FakeTransport::new([ok(stories_rpc(vec![story("mc_example")]))]);
+    let client = Client::with_test_transport(transport.clone());
+    let request = AppRequest::new("com.example.app").locale(Locale::new("de", "at").unwrap());
+    let stories = client.stories(request).await.unwrap();
+    assert_eq!(stories[0].id, "mc_example");
+    let requests = transport.requests.lock().unwrap();
+    assert!(requests[0].query.contains(&("gl".into(), "at".into())));
+}
+
 #[test]
 fn operation_futures_can_be_spawned() {
     fn assert_send<T: Send>(_: &T) {}
@@ -219,6 +230,7 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.review_history("com.example.app", "example-id"));
     assert_send(&client.promotion(Promotion::EarlyAccessGames));
     assert_send(&client.events("com.example.app"));
+    assert_send(&client.stories("com.example.app"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
     assert_send(&client.sitemap_index());
     assert_send(&client.home(HomeQuery::default()));
@@ -257,6 +269,10 @@ async fn invalid_input_never_reaches_transport() {
             crate::ErrorKind::InvalidInput
         );
     }
+    assert_eq!(
+        client.stories("").await.unwrap_err().kind(),
+        crate::ErrorKind::InvalidInput
+    );
     assert_eq!(
         client.events("").await.unwrap_err().kind(),
         crate::ErrorKind::InvalidInput
