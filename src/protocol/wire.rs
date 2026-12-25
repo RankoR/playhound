@@ -18,8 +18,8 @@ fn locale_query(locale: &Locale) -> Vec<(String, String)> {
 /// Numbers of the record fields that [`super::app`] reads. An unknown number
 /// makes the storefront refuse the whole call.
 const APP_FIELDS: &[u16] = &[
-    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 72, 73, 74, 75, 79, 80, 95, 96, 97, 100, 101,
-    141, 145, 146, 161,
+    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 72, 73, 74, 75, 79, 80, 85, 94, 95, 96, 97, 100,
+    101, 141, 145, 146, 155, 161, 187,
 ];
 
 pub(crate) fn apps_request(app_ids: &[AppId], locale: &Locale) -> HttpRequest {

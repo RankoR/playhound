@@ -61,7 +61,16 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[19, 0], json!("$0.99 - $9.99 per item"));
     set_path(&mut root, &[48, 0], json!("Contains ads"));
     set_path(&mut root, &[94, 0, 0, 0, 0], json!("playpass_family"));
-    set_path(&mut root, &[140, 1, 1, 0, 0, 1], json!("7.0"));
+    set_path(&mut root, &[140, 1], json!([[[36]], [[[24, "7.0"]]]]));
+    let countries = json!([["DE", "Germany"], ["US", "United States"]]);
+    set_path(&mut root, &[84, 4], countries);
+    set_path(&mut root, &[93], json!([null, false]));
+    set_path(&mut root, &[154, 0], json!([null, null, [1, true]]));
+    set_path(
+        &mut root,
+        &[186, 0],
+        json!([["Memory:", "8 GB"], [null, "Example processor "]]),
+    );
     set_path(&mut root, &[140, 0, 0, 0], json!("1.0.0"));
     set_path(&mut root, &[68, 0], json!("Example Developer"));
     set_path(

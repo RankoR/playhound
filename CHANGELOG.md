@@ -83,6 +83,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   shows.
 - Add `AppDetails::signing_certificates`, the SHA-1 and SHA-256 fingerprints of
   the certificates that sign the application.
+- Add `target_sdk`, `min_sdk`, `countries`, `wear_os`, and `pc_version` to
+  `AppDetails`: the API levels, the countries where the application is offered,
+  the support for watches, and the version for computers with its requirements.
 
 ## [0.2.0] - 2026-12-25
 

@@ -1,6 +1,7 @@
 mod app;
 mod clusters;
 mod common;
+mod compatibility;
 mod data_safety;
 mod developer;
 mod list;

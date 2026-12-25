@@ -6,10 +6,12 @@ use url::Url;
 
 use crate::{Error, Result};
 
+mod compatibility;
 mod data_safety;
 mod permissions;
 mod signing;
 
+pub use compatibility::{PcVersion, SystemRequirement, WearOsSupport};
 pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
 pub use permissions::PermissionGroup;
 pub use signing::SigningCertificate;
@@ -562,6 +564,29 @@ pub struct AppDetails {
     /// [`from_web_page`](Self::from_web_page) is `true`.
     #[serde(default)]
     pub signing_certificates: Vec<SigningCertificate>,
+    /// API level that the application targets, for example `36`. `None` when
+    /// Google sends no data about the version, as for many applications in
+    /// pre-registration.
+    #[serde(default)]
+    pub target_sdk: Option<u32>,
+    /// Lowest API level that the application runs on. `None` when it varies
+    /// with the device or when Google sends no data about the version.
+    /// [`android_version`](Self::android_version) is the same limit as text.
+    #[serde(default)]
+    pub min_sdk: Option<u32>,
+    /// Countries where the developer offers the application, whatever country
+    /// the request is for. Always empty when
+    /// [`from_web_page`](Self::from_web_page) is `true`.
+    #[serde(default)]
+    pub countries: Vec<Country>,
+    /// Support for watches, when there is any. Never set when
+    /// [`from_web_page`](Self::from_web_page) is `true`.
+    #[serde(default)]
+    pub wear_os: Option<WearOsSupport>,
+    /// Version for computers that Google Play offers in the requested country.
+    /// `None` when there is none, or when it is not offered there.
+    #[serde(default)]
+    pub pc_version: Option<PcVersion>,
     /// Whether the details come from the page of the website.
     ///
     /// PlayHound reads that page when Google refuses the details call. The page
