@@ -19,10 +19,10 @@ use crate::{
         validate_app_id, validate_developer_id, validate_limit, validate_nonempty,
         validate_review_query,
     },
-    transport::HttpRequest,
+    transport::{HttpRequest, classify},
 };
 
-use super::transport::{BlockingTransport, Transport, classify};
+use super::transport::{BlockingTransport, Transport};
 
 /// Builder for the synchronous [`Client`].
 #[must_use = "a client builder does nothing until build is called"]

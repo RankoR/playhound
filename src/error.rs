@@ -9,7 +9,7 @@ pub enum ErrorKind {
     /// The requested application does not exist, was removed, or is blocked in
     /// the requested country, or the requested review does not exist.
     NotFound,
-    /// Google Play asked the caller to slow down.
+    /// Google Play asked the caller to slow down or to solve a captcha.
     RateLimited,
     /// An HTTP request failed with a non-success status.
     HttpStatus,
@@ -63,7 +63,8 @@ pub enum Error {
         review_id: String,
     },
 
-    /// Request rate-limited by the upstream service.
+    /// Request rate-limited by the upstream service. A redirect to Google's
+    /// captcha page counts too.
     #[error("request rate limited")]
     RateLimited {
         /// Server-provided delay, when present.

@@ -947,9 +947,9 @@ let client = Client::builder()
 ```
 
 Only transient read-only failures are retried: transport failures, rate limits,
-and service-unavailable responses. Other HTTP statuses, rejected storefront
-calls, invalid inputs, parsing errors, and upstream response drift are returned
-immediately.
+and service-unavailable responses. A redirect to Google's captcha page counts as
+a rate limit. Other HTTP statuses, rejected storefront calls, invalid inputs,
+parsing errors, and upstream response drift are returned immediately.
 
 A valid server `Retry-After` delay is honored by default and capped by the
 configured maximum delay. Set `.honor_retry_after(false)` to always use local
@@ -1183,7 +1183,7 @@ match client.app("com.example.app").await {
 | --- | --- |
 | `InvalidInput` | A request argument failed validation. |
 | `NotFound` | The application does not exist, was removed, or is blocked in the requested country, or the review does not exist. |
-| `RateLimited` | Google Play returned a rate-limit/service-unavailable response. |
+| `RateLimited` | Google Play returned a rate-limit/service-unavailable response, or redirected to Google's captcha page. |
 | `HttpStatus` | Another non-success HTTP status was returned. |
 | `RpcStatus` | Google answered with HTTP 200 but rejected the storefront call. |
 | `Transport` | DNS, connection, TLS, timeout, or body-read failure. |

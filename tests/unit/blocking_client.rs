@@ -25,6 +25,7 @@ impl FakeBlockingTransport {
             Ok(HttpResponse {
                 status: 200,
                 retry_after: None,
+                location: None,
                 body,
             })
         }))
