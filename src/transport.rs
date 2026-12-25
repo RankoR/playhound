@@ -2,7 +2,10 @@ use std::{future::Future, io::Read, pin::Pin, sync::Arc};
 
 use flate2::read::MultiGzDecoder;
 use futures_util::StreamExt;
-use reqwest::{Method, StatusCode, header::RETRY_AFTER};
+use reqwest::{
+    Method, StatusCode,
+    header::{HeaderMap, LOCATION, RETRY_AFTER},
+};
 
 use crate::{
     Error, Result,
@@ -21,6 +24,8 @@ pub(crate) struct HttpRequest {
 pub(crate) struct HttpResponse {
     pub status: u16,
     pub retry_after: Option<std::time::Duration>,
+    /// Target of a redirect to another host, which the client does not follow.
+    pub location: Option<String>,
     pub body: String,
 }
 
@@ -104,6 +109,7 @@ impl AsyncTransport for ReqwestTransport {
             let response = builder.send().await.map_err(map_reqwest_error)?;
             let status = response.status();
             let retry_after = parse_retry_after(response.headers().get(RETRY_AFTER));
+            let location = redirect_target(response.headers());
             if let Some(length) = response.content_length()
                 && length > self.max_response_bytes as u64
             {
@@ -126,6 +132,7 @@ impl AsyncTransport for ReqwestTransport {
             Ok(HttpResponse {
                 status: status.as_u16(),
                 retry_after,
+                location,
                 body,
             })
         })
@@ -191,9 +198,31 @@ fn parse_retry_after(value: Option<&reqwest::header::HeaderValue>) -> Option<std
         .map(std::time::Duration::from_secs)
 }
 
+pub(crate) fn redirect_target(headers: &HeaderMap) -> Option<String> {
+    headers.get(LOCATION)?.to_str().ok().map(ToOwned::to_owned)
+}
+
+/// Reports whether a redirect leads to the page where Google asks a blocked
+/// caller to solve a captcha, such as `https://www.google.com/sorry/index`. Only
+/// the path counts, because Google has the page on several hosts.
+fn leads_to_block_page(location: &str) -> bool {
+    url::Url::parse(location).is_ok_and(|url| url.path().starts_with("/sorry/"))
+}
+
 pub(crate) fn classify(response: HttpResponse) -> Result<String> {
     match StatusCode::from_u16(response.status).ok() {
         Some(status) if status.is_success() => Ok(response.body),
+        Some(status)
+            if status.is_redirection()
+                && response
+                    .location
+                    .as_deref()
+                    .is_some_and(leads_to_block_page) =>
+        {
+            Err(Error::RateLimited {
+                retry_after: response.retry_after,
+            })
+        }
         Some(StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE) => {
             Err(Error::RateLimited {
                 retry_after: response.retry_after,

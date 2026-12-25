@@ -4,6 +4,7 @@ fn response(status: u16) -> HttpResponse {
     HttpResponse {
         status,
         retry_after: Some(std::time::Duration::from_secs(7)),
+        location: None,
         body: "body".into(),
     }
 }
@@ -30,6 +31,35 @@ fn classifies_success_rate_limits_and_other_statuses() {
         classify(response(599)).unwrap_err().kind(),
         crate::ErrorKind::HttpStatus
     );
+}
+
+#[test]
+fn a_redirect_to_the_block_page_is_a_rate_limit() {
+    let redirect = |status, location: Option<&str>| HttpResponse {
+        location: location.map(Into::into),
+        ..response(status)
+    };
+    let block_page = "https://www.google.com/sorry/index?continue=https://play.google.com/";
+    let blocked = classify(redirect(302, Some(block_page))).unwrap_err();
+    assert_eq!(blocked.kind(), crate::ErrorKind::RateLimited);
+    for location in [
+        None,
+        Some("https://consent.google.com/m?continue=https://play.google.com/sorry/"),
+        Some("/relative"),
+    ] {
+        let error = classify(redirect(302, location)).unwrap_err();
+        assert!(matches!(error, Error::HttpStatus { status: 302 }));
+    }
+    assert_eq!(classify(redirect(200, Some(block_page))).unwrap(), "body");
+}
+
+#[test]
+fn reads_the_target_of_a_redirect() {
+    let mut headers = HeaderMap::new();
+    assert_eq!(redirect_target(&headers), None);
+    let target = "https://www.google.com/sorry/index";
+    headers.insert(LOCATION, target.parse().unwrap());
+    assert_eq!(redirect_target(&headers).as_deref(), Some(target));
 }
 
 #[test]

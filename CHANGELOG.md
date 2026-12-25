@@ -118,6 +118,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   children with the approval by teachers, and the badge of a government.
 - Add `AppDetails::developer_phone` and `AppDetails::developer_legal`, the legal
   name, email, address, and phone of the developer.
+- A redirect to the page where Google asks a blocked caller for a captcha is
+  `Error::RateLimited`, and the exit status of the command line is 4. It was
+  `Error::HttpStatus` with status 302 and exit status 5, and the retry policy did
+  not apply.
 
 ## [0.2.0] - 2026-12-25
 

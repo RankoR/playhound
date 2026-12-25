@@ -1,11 +1,11 @@
 use std::io::Read;
 
-use reqwest::{StatusCode, header::RETRY_AFTER};
+use reqwest::header::RETRY_AFTER;
 
 use crate::{
     Error, Result,
     config::{ClientConfig, ProxyScope},
-    transport::{HttpRequest, HttpResponse, decode_body},
+    transport::{HttpRequest, HttpResponse, decode_body, redirect_target},
 };
 
 pub(super) trait BlockingTransport: Send + Sync {
@@ -82,6 +82,7 @@ impl BlockingTransport for Transport {
             .and_then(|value| value.to_str().ok())
             .and_then(|value| value.parse::<u64>().ok())
             .map(std::time::Duration::from_secs);
+        let location = redirect_target(response.headers());
         if response
             .content_length()
             .is_some_and(|length| length > self.max_response_bytes as u64)
@@ -107,6 +108,7 @@ impl BlockingTransport for Transport {
         Ok(HttpResponse {
             status,
             retry_after,
+            location,
             body,
         })
     }
@@ -119,18 +121,4 @@ fn map_error(error: reqwest::Error) -> Error {
         error.to_string()
     };
     Error::Transport { message }
-}
-
-pub(super) fn classify(response: HttpResponse) -> Result<String> {
-    match StatusCode::from_u16(response.status).ok() {
-        Some(status) if status.is_success() => Ok(response.body),
-        Some(StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE) => {
-            Err(Error::RateLimited {
-                retry_after: response.retry_after,
-            })
-        }
-        _ => Err(Error::HttpStatus {
-            status: response.status,
-        }),
-    }
 }

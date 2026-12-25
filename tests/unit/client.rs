@@ -42,6 +42,7 @@ fn ok(body: String) -> Result<HttpResponse> {
     Ok(HttpResponse {
         status: 200,
         retry_after: None,
+        location: None,
         body,
     })
 }
@@ -349,6 +350,7 @@ fn ok_status(status: u16, body: &str) -> Result<HttpResponse> {
     Ok(HttpResponse {
         status,
         retry_after: None,
+        location: None,
         body: body.into(),
     })
 }
