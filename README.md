@@ -57,6 +57,7 @@ all applicable terms and laws.
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | One review | `Client::review` | `playhound review` | `Review` |
 | Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
+| Rows of the store home and category pages | `Client::home` | `playhound home` | `Vec<HomeRow>` |
 | Suggestions | `Client::suggestions` | `playhound suggest` | `Vec<String>` |
 | Sitemap files of the catalogue | `Client::sitemap_index` | `playhound sitemap-index` | `Vec<SitemapFile>` |
 | Pages of one sitemap file | `Client::sitemap` | `playhound sitemap` | `Vec<SitemapEntry>` |
@@ -646,6 +647,43 @@ others only the kids category. It never lists `APPLICATION`, which stands for
 all applications. A category that PlayHound does not know is
 `Category::Custom`. A listed category can have empty charts.
 
+### Store home and category pages
+
+```rust
+use playhound::{Category, Client, DeviceType, HomeQuery};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let rows = client
+    .home(HomeQuery::new(Category::Game).device(DeviceType::Tv).limit(10))
+    .await?;
+
+for row in rows {
+    println!("{}: {} applications", row.title, row.apps.len());
+}
+# Ok(())
+# }
+```
+
+`Category::Application` and `Category::Game` are the two home pages of the
+store. Any other category is the page of that category. `HomeQuery::default()`
+is the home page of applications on a phone, with at most 20 rows.
+
+**These rows are not stable.** Google composes the page anew for each visit: the
+rows, their order, and their applications change between two calls. They depend
+on the country and may depend on the region of the caller. Do not use them as a
+ranking; use collections for that.
+
+- `.device(...)` selects the page for another `DeviceType`: `Tablet`, `Watch`,
+  `Chromebook`, `Tv`, `Car`, `Xr`, or `Pc`. Only the two home pages exist for
+  these, and only `Category::Game` for `Pc`.
+- `.age(...)` works only with `Category::Family` on a phone. Google ignores it
+  everywhere else, so PlayHound rejects other combinations.
+- A row has at most 50 applications. `more_url` is the store page with the full
+  list.
+- Some category pages have no rows, such as the `FAMILY_*` themes. The result is
+  empty then.
+
 ## Blocking library API
 
 Enable the `blocking` feature and use `playhound::blocking::Client`. The
@@ -968,6 +1006,11 @@ comparison and storage.
 `SitemapEntry` has the page address, its `SitemapKind`, and the application ID
 when the page belongs to one.
 
+### `HomeRow`
+
+`HomeRow` has the localized title, the applications as `AppOverview` values with
+the same fields as collection results, and `more_url`.
+
 ### `CategoryInfo`
 
 `CategoryInfo` has the `Category`, its localized name, and the parent category
@@ -1270,6 +1313,23 @@ playhound categories --lang de --country de --json
 ```
 
 JSON output is an array of `CategoryInfo` objects.
+
+### Store home and category pages
+
+```console
+playhound home
+playhound home --category GAME --device tv
+playhound home --category FAMILY --age six-to-eight --limit 5 --json
+```
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--category <VALUE>` | A category | `APPLICATION` |
+| `--age <VALUE>` | An age range, only for `FAMILY` | No age filter |
+| `--device <VALUE>` | `phone`, `tablet`, `watch`, `chromebook`, `tv`, `car`, `pc`, `xr` | `phone` |
+| `--limit <N>` | Maximum number of rows | 20 |
+
+JSON output is an array of `HomeRow` objects.
 
 ### Check all operations
 

@@ -5,6 +5,7 @@ mod common;
 mod compatibility;
 mod data_safety;
 mod developer;
+mod home;
 mod list;
 mod permissions;
 mod review_history;
@@ -19,6 +20,7 @@ pub(crate) use app::{parse_app_html, parse_apps};
 pub(crate) use categories::parse_categories;
 pub(crate) use clusters::{parse_cluster_page, parse_developer_apps, parse_similar};
 pub(crate) use developer::parse_developer;
+pub(crate) use home::{home_rpc_id, parse_home};
 pub(crate) use list::parse_list;
 pub(crate) use review_history::{parse_review, parse_review_history};
 pub(crate) use reviews::parse_reviews;
@@ -27,7 +29,7 @@ pub(crate) use sitemaps::{parse_robots, parse_sitemap, parse_sitemap_index};
 pub(crate) use suggestions::parse_suggestions;
 pub(crate) use wire::{
     app_html_request, apps_request, categories_request, cluster_page_request,
-    developer_apps_request, developer_request, list_request, review_history_request,
+    developer_apps_request, developer_request, home_request, list_request, review_history_request,
     review_request, search_html_request, search_page_request, search_request, similar_request,
     single_review_request, sitemap_request, suggestion_request,
 };

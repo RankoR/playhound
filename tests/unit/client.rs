@@ -2,9 +2,9 @@ use super::*;
 use crate::{
     test_support::fixtures::{
         app_root, app_rpc, apps_rpc, categories_rpc, cluster, cluster_page_rpc,
-        current_search_html, developer_apps_rpc, developer_record, developer_rpc, rejected_rpc,
-        robots_txt, search_card, search_page_rpc, search_rpc, similar_rpc, sitemap_index_xml,
-        sitemap_xml,
+        current_search_html, developer_apps_rpc, developer_record, developer_rpc, home_row,
+        home_rpc, rejected_rpc, robots_txt, search_card, search_page_rpc, search_rpc, similar_rpc,
+        sitemap_index_xml, sitemap_xml,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -178,6 +178,7 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.review_history("com.example.app", "example-id"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
     assert_send(&client.sitemap_index());
+    assert_send(&client.home(HomeQuery::default()));
 }
 
 #[tokio::test]
@@ -432,4 +433,22 @@ async fn categories_use_the_default_locale() {
     let requests = transport.requests.lock().unwrap();
     assert!(requests[0].query.contains(&("hl".into(), "de".into())));
     assert!(requests[0].query.contains(&("gl".into(), "at".into())));
+}
+
+#[tokio::test]
+async fn home_follows_pages_and_validates_its_input() {
+    let row = |title| vec![home_row(title, &["com.example.app"])];
+    let transport = FakeTransport::new([
+        ok(home_rpc("w3QCWb", row("First"), Some("NEXT"))),
+        ok(home_rpc("w3QCWb", row("Second"), None)),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let query = HomeQuery::default().locale(Locale::new("de", "at").unwrap());
+    let rows = client.home(query).await.unwrap();
+    assert_eq!(rows[1].title, "Second");
+    let error = client.home(HomeQuery::default().limit(0)).await;
+    assert_eq!(error.unwrap_err().kind(), crate::ErrorKind::InvalidInput);
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    assert!(requests[1].query.contains(&("gl".into(), "at".into())));
 }

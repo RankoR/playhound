@@ -1,9 +1,10 @@
 use reqwest::Method;
 use serde_json::{Value, json};
 
+use super::home_rpc_id;
 use crate::{
-    AppId, DeviceType, ListQuery, Locale, PriceFilter, ReviewQuery, ReviewSentiment, SearchQuery,
-    SuggestionQuery, transport::HttpRequest,
+    AgeRange, AppId, DeviceType, HomeQuery, ListQuery, Locale, PageToken, PriceFilter, ReviewQuery,
+    ReviewSentiment, SearchQuery, SuggestionQuery, transport::HttpRequest,
 };
 
 const RPC_PATH: &str = "/_/PlayStoreUi/data/batchexecute";
@@ -286,6 +287,59 @@ pub(crate) fn sitemap_request(path: &str) -> HttpRequest {
 
 pub(crate) fn categories_request(locale: &Locale) -> HttpRequest {
     rpc_request("KT5WVe", &json!([]), locale, Vec::new())
+}
+
+/// Number of a device type in the home call for devices, or `None` for a phone,
+/// which has a call of its own.
+const fn home_device_value(device: DeviceType) -> Option<u8> {
+    match device {
+        DeviceType::Phone => None,
+        DeviceType::Tv => Some(1),
+        DeviceType::Watch => Some(2),
+        DeviceType::Car => Some(3),
+        DeviceType::Tablet => Some(4),
+        DeviceType::Chromebook => Some(5),
+        DeviceType::Xr => Some(8),
+        DeviceType::Pc => Some(9),
+    }
+}
+
+pub(crate) fn home_request(
+    request: &HomeQuery,
+    token: Option<&PageToken>,
+    locale: &Locale,
+) -> HttpRequest {
+    // 50 is the most applications that a row can have here. Google decides how
+    // many rows a page has. Component 1 is a plain row of applications.
+    let mut paging = json!([8, [50, 50]]);
+    if let (Some(token), Some(paging)) = (token, paging.as_array_mut()) {
+        paging.extend([Value::Null, json!(token.expose())]);
+    }
+    let page = json!([paging, null, null, [1]]);
+    let category = request.category.as_str();
+    let target = match home_device_value(request.device) {
+        None => json!([
+            null,
+            2,
+            category,
+            request.age.map(AgeRange::wire_value),
+            page,
+            null,
+            2
+        ]),
+        // The PC store has only games, and its call takes no category.
+        Some(number) if request.device == DeviceType::Pc => {
+            json!([[null, null, null, null, null, []], page, number])
+        }
+        Some(number) => json!([null, page, null, number, category]),
+    };
+    // The last number names the page that asks. It does not change the answer.
+    rpc_request(
+        home_rpc_id(request.device),
+        &json!([target, [1, 1]]),
+        locale,
+        Vec::new(),
+    )
 }
 
 fn rpc_request(

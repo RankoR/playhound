@@ -4,13 +4,13 @@ use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
     AppDetails, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer, DeveloperAppsQuery,
-    DeveloperRequest, Error, ListQuery, Locale, Page, Proxy, Result, RetryPolicy, Review,
-    ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SitemapEntry, SitemapFile,
-    SuggestionQuery,
+    DeveloperRequest, Error, HomeQuery, HomeRow, ListQuery, Locale, Page, Proxy, Result,
+    RetryPolicy, Review, ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SitemapEntry,
+    SitemapFile, SuggestionQuery,
     config::ClientConfig,
     operation::{
-        AppsOperation, ClusterOperation, ClusterSource, Operation, ReviewHistoryOperation,
-        SearchOperation, SitemapIndexOperation,
+        AppsOperation, ClusterOperation, ClusterSource, HomeOperation, Operation,
+        ReviewHistoryOperation, SearchOperation, SitemapIndexOperation,
     },
     protocol,
     request::{
@@ -453,6 +453,32 @@ impl Client {
     pub async fn categories(&self) -> Result<Vec<CategoryInfo>> {
         let wire = protocol::categories_request(&self.config.locale);
         protocol::parse_categories(&self.execute(wire).await?)
+    }
+
+    /// Reads the rows of a store page: the home page of applications or games,
+    /// or the page of a category.
+    ///
+    /// Google composes these pages anew for each visit. The rows, their order,
+    /// and their applications change between two calls, depend on the country,
+    /// and may depend on the region of the caller. Do not use them as a
+    /// ranking; [`list`](Self::list) reads the charts.
+    ///
+    /// The result is empty for a category whose page has no rows, such as a
+    /// `FAMILY_*` theme. A row in an unknown format is skipped;
+    /// the call fails when no row can be read.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a rejected call,
+    /// or an unrecognized upstream response, also when it happens on a later
+    /// page of rows. Google rejects an unknown category with RPC status 13.
+    pub async fn home(&self, request: HomeQuery) -> Result<Vec<HomeRow>> {
+        request.validate()?;
+        let locale = request
+            .locale
+            .clone()
+            .unwrap_or_else(|| self.config.locale.clone());
+        self.run(HomeOperation::new(request, locale)).await
     }
 
     async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

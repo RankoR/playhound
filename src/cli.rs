@@ -3,9 +3,9 @@ use std::{num::NonZeroU32, process::ExitCode, time::Duration};
 use clap::{Args, Parser, Subcommand};
 use playhound::{
     AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection,
-    DeveloperAppsQuery, DeviceType, Error, ErrorKind, ListQuery, Locale, PriceFilter, Proxy,
-    RetryPolicy, ReviewQuery, ReviewSentiment, ReviewSort, SearchQuery, SimilarQuery, SitemapEntry,
-    SitemapFile,
+    DeveloperAppsQuery, DeviceType, Error, ErrorKind, HomeQuery, HomeRow, ListQuery, Locale,
+    PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSentiment, ReviewSort, SearchQuery,
+    SimilarQuery, SitemapEntry, SitemapFile,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -144,6 +144,20 @@ enum Command {
     },
     /// List the store categories with their localized names.
     Categories,
+    /// Fetch the rows of the store home or of a category page.
+    Home {
+        #[arg(long, default_value = "APPLICATION")]
+        category: Category,
+        /// Only for the FAMILY category: applications for children of this age range.
+        #[arg(long, value_parser = parse_age)]
+        age: Option<AgeRange>,
+        /// Store page for this device type.
+        #[arg(long, default_value = "phone", value_parser = parse_device_type)]
+        device: DeviceType,
+        /// Maximum number of rows.
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
     /// Exercise every supported operation and report a summary.
     CheckAll {
         #[arg(long)]
@@ -374,6 +388,20 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
         ),
         Command::Categories => {
             output_slice(&client.categories().await?, json_output, categories_human)
+        }
+        Command::Home {
+            category,
+            age,
+            device,
+            limit,
+        } => {
+            let mut request = HomeQuery::new(category.clone())
+                .device(*device)
+                .limit(*limit);
+            if let Some(age) = age {
+                request = request.age(*age);
+            }
+            output_slice(&client.home(request).await?, json_output, home_human)
         }
         Command::CheckAll {
             app_id,
@@ -650,6 +678,13 @@ fn sitemap_entries_human(entries: &[SitemapEntry]) {
 fn categories_human(categories: &[playhound::CategoryInfo]) {
     for info in categories {
         println!("{:<24} {}", info.category.as_str(), info.name);
+    }
+}
+
+fn home_human(rows: &[HomeRow]) {
+    for row in rows {
+        println!("{}", row.title);
+        apps_human(&row.apps);
     }
 }
 

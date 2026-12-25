@@ -521,3 +521,92 @@ fn validate_review_filter_pairs(query: &ReviewQuery) -> crate::Result<()> {
     };
     Err(crate::Error::invalid("review filters", conflict))
 }
+
+/// Request for the rows of a store page: the home page of applications or
+/// games, or the page of a category.
+#[must_use = "a query has no effect until passed to a client"]
+#[derive(Clone, Debug)]
+pub struct HomeQuery {
+    pub(crate) category: Category,
+    pub(crate) age: Option<AgeRange>,
+    pub(crate) device: DeviceType,
+    pub(crate) limit: usize,
+    pub(crate) locale: Option<Locale>,
+}
+impl HomeQuery {
+    /// Creates a request for the phone page of a category, with a limit of 20 rows.
+    ///
+    /// [`Category::Application`] and [`Category::Game`] are the two home pages.
+    pub fn new(category: Category) -> Self {
+        Self {
+            category,
+            age: None,
+            device: DeviceType::Phone,
+            limit: 20,
+            locale: None,
+        }
+    }
+    /// Restricts the kids page to an age range.
+    ///
+    /// Google ignores the range everywhere else, so it is valid only with
+    /// [`Category::Family`] on the phone page.
+    pub fn age(mut self, age: AgeRange) -> Self {
+        self.age = Some(age);
+        self
+    }
+    /// Selects the store page for another device type.
+    ///
+    /// Only the two home pages exist for other devices, and
+    /// [`DeviceType::Pc`] has only [`Category::Game`].
+    pub fn device(mut self, device: DeviceType) -> Self {
+        self.device = device;
+        self
+    }
+    /// Sets the maximum number of rows, following continuation pages as needed.
+    pub fn limit(mut self, limit: usize) -> Self {
+        self.limit = limit;
+        self
+    }
+    /// Overrides the client locale.
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = Some(locale);
+        self
+    }
+
+    pub(crate) fn validate(&self) -> crate::Result<()> {
+        validate_limit("row limit", self.limit)?;
+        let category = self.category.as_str();
+        if self.age.is_some()
+            && (self.device != DeviceType::Phone || category != Category::Family.as_str())
+        {
+            return Err(crate::Error::invalid(
+                "age range",
+                "works only with the FAMILY category on the phone page",
+            ));
+        }
+        let supported = match self.device {
+            DeviceType::Phone => true,
+            DeviceType::Pc => category == Category::Game.as_str(),
+            _ => [Category::Application, Category::Game]
+                .iter()
+                .any(|home| home.as_str() == category),
+        };
+        if supported {
+            Ok(())
+        } else {
+            Err(crate::Error::invalid(
+                "category",
+                "this device type has only the home pages APPLICATION and GAME, and a PC only GAME",
+            ))
+        }
+    }
+}
+impl Default for HomeQuery {
+    fn default() -> Self {
+        Self::new(Category::Application)
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/unit/request.rs"]
+mod tests;

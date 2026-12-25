@@ -4,9 +4,9 @@ use std::collections::VecDeque;
 use crate::{
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, list_rpc,
-        reviews_rpc, robots_txt, search_card, search_page_rpc, search_rpc, similar_cluster,
-        similar_rpc, sitemap_index_xml, sitemap_xml, suggestions_rpc,
+        app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, home_row,
+        home_rpc, list_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc, search_rpc,
+        similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -91,6 +91,11 @@ fn blocking_client_exercises_every_operation_without_network() {
         sitemap_index_xml(&["https://play.google.com/sitemaps/example.xml.gz"]),
         sitemap_xml(&["https://play.google.com/store/apps/details?id=com.example.app"]),
         categories_rpc(),
+        home_rpc(
+            "w3QCWb",
+            vec![home_row("Example row", &["com.example.app"])],
+            None,
+        ),
     ]);
     let client = Client::with_test_transport(transport.clone());
 
@@ -132,7 +137,9 @@ fn blocking_client_exercises_every_operation_without_network() {
         "com.example.app"
     );
     assert_eq!(client.categories().unwrap()[0].name, "Art & Design");
-    assert_eq!(transport.requests.lock().unwrap().len(), 13);
+    let rows = client.home(HomeQuery::default()).unwrap();
+    assert_eq!(rows[0].title, "Example row");
+    assert_eq!(transport.requests.lock().unwrap().len(), 14);
 }
 
 #[test]

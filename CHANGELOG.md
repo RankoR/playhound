@@ -101,6 +101,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   are unpacked, and `max_response_bytes` limits their unpacked size too.
 - Add `Client::categories` and `playhound categories`, which read the categories
   of the store menu with their localized names.
+- Add `Client::home` and `playhound home`, which read the rows of applications
+  on the store home and category pages, also for tablets, watches, televisions,
+  cars, and other device types.
 
 ## [0.2.0] - 2026-12-25
 
