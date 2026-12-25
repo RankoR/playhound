@@ -5,6 +5,7 @@ fn parses_all_cli_subcommands_without_network() {
     use clap::Parser;
     for args in [
         vec!["playhound", "app", "com.example.app"],
+        vec!["playhound", "apps", "com.example.one", "com.example.two"],
         vec!["playhound", "search", "example"],
         vec!["playhound", "list"],
         vec!["playhound", "reviews", "com.example.app"],
@@ -33,4 +34,42 @@ fn rejected_calls_share_the_exit_status_of_failed_requests() {
         format!("{:?}", exit_code(&rejected)),
         format!("{:?}", exit_code(&failed))
     );
+}
+
+#[test]
+fn batch_output_reports_every_application_on_its_own() {
+    let missing = Err(Error::AppNotFound {
+        app_id: "com.example.missing".into(),
+    });
+    let json = serde_json::to_value(AppLookup::new("com.example.missing", &missing)).unwrap();
+    assert_eq!(
+        json,
+        json!({
+            "app_id": "com.example.missing",
+            "ok": false,
+            "error": "application not found: com.example.missing",
+            "kind": "NotFound"
+        })
+    );
+    let app: playhound::AppDetails =
+        serde_json::from_str(include_str!("../fixtures/live/app.json")).unwrap();
+    let json = serde_json::to_value(AppLookup::new("com.example.app", &Ok(app))).unwrap();
+    assert_eq!(json["ok"], true);
+    assert_eq!(json["value"]["title"], "Example App");
+    assert_eq!(json.get("error"), None);
+}
+
+#[test]
+fn a_batch_fails_only_for_errors_other_than_missing_applications() {
+    let missing = || Error::AppNotFound {
+        app_id: "com.example.missing".into(),
+    };
+    assert!(first_failure(vec![Ok(()), Err(missing())]).is_ok());
+    let error = first_failure(vec![
+        Err(missing()),
+        Err(Error::HttpStatus { status: 403 }),
+        Err::<(), _>(Error::RateLimited { retry_after: None }),
+    ])
+    .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::HttpStatus);
 }

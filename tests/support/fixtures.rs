@@ -119,6 +119,30 @@ pub(crate) fn app_html() -> String {
     app_html_from_root(app_root())
 }
 
+/// Answers to a batch of details calls: the position of the call with either a
+/// record or the status code of a rejection.
+pub(crate) fn apps_rpc(answers: impl IntoIterator<Item = (usize, Result<Value, u32>)>) -> String {
+    let rows = answers
+        .into_iter()
+        .map(|(position, answer)| {
+            let tag = position.to_string();
+            match answer {
+                Ok(root) => {
+                    let body = json!([null, [null, null, root]]).to_string();
+                    json!(["wrb.fr", "Ws7gDc", body, null, null, null, tag])
+                }
+                Err(code) => json!(["wrb.fr", "Ws7gDc", null, null, null, [code], tag]),
+            }
+        })
+        .collect();
+    Value::Array(rows).to_string()
+}
+
+/// The answer to a details call for one application.
+pub(crate) fn app_rpc() -> String {
+    apps_rpc([(0, Ok(app_root()))])
+}
+
 pub(crate) fn current_search_html(token: Option<&str>) -> String {
     current_search_html_in_section(token, 0)
 }

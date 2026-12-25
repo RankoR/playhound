@@ -26,4 +26,4 @@ pub use model::{
     DescriptionTranslation, DeveloperReply, Language, Locale, Money, Page, PageToken, PriceFilter,
     RatingHistogram, Review, ReviewSort,
 };
-pub use request::{AppRequest, ListQuery, ReviewQuery, SearchQuery, SuggestionQuery};
+pub use request::{AppRequest, AppsRequest, ListQuery, ReviewQuery, SearchQuery, SuggestionQuery};

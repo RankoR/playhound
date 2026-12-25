@@ -5,10 +5,10 @@ use std::{
 };
 
 use crate::{
-    AppDetails, AppOverview, AppRequest, Error, ListQuery, Locale, Page, Proxy, Result,
-    RetryPolicy, Review, ReviewQuery, SearchQuery, SuggestionQuery,
+    AppDetails, AppOverview, AppRequest, AppsRequest, Error, ListQuery, Locale, Page, Proxy,
+    Result, RetryPolicy, Review, ReviewQuery, SearchQuery, SuggestionQuery,
     config::ClientConfig,
-    operation::{Operation, SearchOperation},
+    operation::{AppsOperation, Operation, SearchOperation},
     protocol,
     request::{validate_app_id, validate_limit, validate_nonempty, validate_review_page_size},
     transport::HttpRequest,
@@ -176,6 +176,9 @@ impl Client {
 
     /// Fetches complete application metadata.
     ///
+    /// When Google refuses the details call or its answer cannot be read, the
+    /// details page of the website is used instead.
+    ///
     /// # Errors
     ///
     /// Returns an error for invalid input, transport failure, a missing app, or
@@ -183,16 +186,37 @@ impl Client {
     pub fn app(&self, request: impl Into<AppRequest>) -> Result<AppDetails> {
         let request = request.into();
         let app_id = validate_app_id(&request.app_id)?;
-        let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
-        let body = match self.execute(protocol::app_request(&app_id, locale)) {
-            Err(Error::HttpStatus { status: 404 }) => {
-                return Err(Error::AppNotFound {
-                    app_id: app_id.to_string(),
-                });
-            }
-            other => other?,
-        };
-        protocol::parse_app(&body, app_id)
+        let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
+        let mut apps = self.run(AppsOperation::new(vec![app_id], locale))?;
+        apps.pop()
+            .ok_or_else(|| Error::unexpected("app", "operation returned no result"))?
+    }
+
+    /// Fetches the details of several applications, 50 per HTTP request.
+    ///
+    /// The result holds one entry for each requested ID, in the same order. An
+    /// application that is missing or cannot be read has an error in its place
+    /// and does not affect the others.
+    ///
+    /// When Google refuses a details call or its answer cannot be read, the
+    /// details page of the website is used instead, one request for each such
+    /// application. A connection failure, a rate limit, or three requests in a
+    /// row with an HTTP error status end the operation: finished results stay,
+    /// and every application without an answer gets that error. An answer above
+    /// the response-size limit fails all applications of its request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an invalid application ID. All other failures are
+    /// entries of the result.
+    pub fn apps(&self, request: AppsRequest) -> Result<Vec<Result<AppDetails>>> {
+        let app_ids = request
+            .app_ids
+            .iter()
+            .map(|app_id| validate_app_id(app_id))
+            .collect::<Result<Vec<_>>>()?;
+        let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
+        self.run(AppsOperation::new(app_ids, locale))
     }
 
     /// Searches applications and follows continuation pages up to the requested limit.

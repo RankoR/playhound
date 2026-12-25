@@ -1,7 +1,8 @@
 use super::*;
 use crate::{
     test_support::fixtures::{
-        app_html, current_search_html, rejected_rpc, search_card, search_page_rpc, search_rpc,
+        app_root, app_rpc, apps_rpc, current_search_html, rejected_rpc, search_card,
+        search_page_rpc, search_rpc,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -43,7 +44,7 @@ fn ok(body: String) -> Result<HttpResponse> {
 
 #[tokio::test]
 async fn app_uses_fake_transport_and_default_locale() {
-    let transport = FakeTransport::new([ok(app_html())]);
+    let transport = FakeTransport::new([ok(app_rpc())]);
     let client = Client::with_test_transport(transport.clone());
     let app = client.app("com.example.app").await.unwrap();
     assert_eq!(app.overview.title, "Example App");
@@ -51,6 +52,24 @@ async fn app_uses_fake_transport_and_default_locale() {
     assert_eq!(requests.len(), 1);
     assert!(requests[0].query.contains(&("hl".into(), "en".into())));
     assert!(requests[0].query.contains(&("gl".into(), "us".into())));
+}
+
+#[tokio::test]
+async fn apps_returns_one_result_per_requested_id() {
+    let body = apps_rpc([(1, Err(5)), (0, Ok(app_root()))]);
+    let transport = FakeTransport::new([ok(body)]);
+    let client = Client::with_test_transport(transport.clone());
+    let request = AppsRequest::new(["com.example.one", "com.example.two"])
+        .locale(Locale::new("de", "at").unwrap());
+    let apps = client.apps(request).await.unwrap();
+    assert_eq!(
+        apps[0].as_ref().unwrap().overview.app_id.as_str(),
+        "com.example.one"
+    );
+    assert!(matches!(&apps[1], Err(Error::AppNotFound { app_id }) if app_id == "com.example.two"));
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].query.contains(&("gl".into(), "at".into())));
 }
 
 #[tokio::test]
@@ -89,6 +108,8 @@ fn operation_futures_can_be_spawned() {
     fn assert_send<T: Send>(_: &T) {}
     let client = Client::with_test_transport(FakeTransport::new([]));
     assert_send(&client.search("example"));
+    assert_send(&client.app("com.example.app"));
+    assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
 }
 
 #[tokio::test]
@@ -97,6 +118,14 @@ async fn invalid_input_never_reaches_transport() {
     let client = Client::with_test_transport(transport.clone());
     assert_eq!(
         client.app("").await.unwrap_err().kind(),
+        crate::ErrorKind::InvalidInput
+    );
+    assert_eq!(
+        client
+            .apps(AppsRequest::new(["com.example.app", ""]))
+            .await
+            .unwrap_err()
+            .kind(),
         crate::ErrorKind::InvalidInput
     );
     assert_eq!(
@@ -112,7 +141,7 @@ async fn invalid_input_never_reaches_transport() {
 
 #[tokio::test]
 async fn retries_transient_status_when_explicitly_enabled() {
-    let transport = FakeTransport::new([ok_status(503, "temporarily unavailable"), ok(app_html())]);
+    let transport = FakeTransport::new([ok_status(503, "temporarily unavailable"), ok(app_rpc())]);
     let config = crate::config::ClientConfig {
         retry_policy: RetryPolicy::exponential(1)
             .base_delay(Duration::ZERO)
@@ -138,7 +167,10 @@ async fn retries_are_disabled_by_default() {
 
 #[tokio::test]
 async fn does_not_retry_non_transient_http_status() {
-    let transport = FakeTransport::new([ok_status(500, "server error")]);
+    let transport = FakeTransport::new([
+        ok_status(500, "server error"),
+        ok_status(500, "server error"),
+    ]);
     let config = crate::config::ClientConfig {
         retry_policy: RetryPolicy::exponential(3)
             .base_delay(Duration::ZERO)
@@ -150,12 +182,14 @@ async fn does_not_retry_non_transient_http_status() {
         client.app("com.example.app").await.unwrap_err().kind(),
         crate::ErrorKind::HttpStatus
     );
-    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+    // The details call and the details page, once each.
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }
 
 #[tokio::test]
 async fn maps_app_404_to_typed_not_found_error() {
-    let transport = FakeTransport::new([ok_status(404, "not found")]);
+    let transport =
+        FakeTransport::new([ok_status(404, "no such call"), ok_status(404, "not found")]);
     let client = Client::with_test_transport(transport);
     let error = client.app("com.example.missing").await.unwrap_err();
     assert!(matches!(error, Error::AppNotFound { app_id } if app_id == "com.example.missing"));

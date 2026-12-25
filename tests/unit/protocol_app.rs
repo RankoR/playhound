@@ -2,7 +2,7 @@ use super::*;
 
 #[test]
 fn parses_complete_sanitized_app_fixture() {
-    let app = parse_app(
+    let app = parse_app_html(
         &crate::test_support::fixtures::app_html(),
         AppId::new("com.example.app").unwrap(),
     )
@@ -33,7 +33,7 @@ fn a_blank_developer_link_is_not_a_developer_page() {
     for link in ["", "  "] {
         let mut root = app_root();
         set_path(&mut root, &[68, 1, 4, 2], serde_json::json!(link));
-        let app = parse_app(
+        let app = parse_app_html(
             &app_html_from_root(root),
             AppId::new("com.example.app").unwrap(),
         )
@@ -44,14 +44,15 @@ fn a_blank_developer_link_is_not_a_developer_page() {
 
 #[test]
 fn structural_drift_is_not_reported_as_not_found() {
-    let error = parse_app("<html></html>", AppId::new("com.example.app").unwrap()).unwrap_err();
+    let error =
+        parse_app_html("<html></html>", AppId::new("com.example.app").unwrap()).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
 }
 
 #[test]
 fn localized_error_section_is_reported_as_not_found() {
     let html = r#"<html><body><div id="error-section">Страница не найдена.</div></body></html>"#;
-    let error = parse_app(html, AppId::new("com.example.missing").unwrap()).unwrap_err();
+    let error = parse_app_html(html, AppId::new("com.example.missing").unwrap()).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::NotFound);
 }
 
@@ -83,7 +84,7 @@ fn tells_pre_registration_apart_from_available_and_unavailable() {
     ] {
         let mut root = app_root();
         set_path(&mut root, &[18], status.clone());
-        let app = parse_app(
+        let app = parse_app_html(
             &app_html_from_root(root),
             AppId::new("com.example.app").unwrap(),
         )
@@ -105,7 +106,7 @@ fn parses_current_and_legacy_in_app_purchase_variants() {
         json!(["$0.99 - $49.99 per item", [0]]),
     );
     assert_eq!(
-        parse_app(
+        parse_app_html(
             &app_html_from_root(range_root),
             AppId::new("com.example.app").unwrap()
         )
@@ -117,7 +118,7 @@ fn parses_current_and_legacy_in_app_purchase_variants() {
     let mut null_root = app_root();
     set_path(&mut null_root, &[19], serde_json::Value::Null);
     assert_eq!(
-        parse_app(
+        parse_app_html(
             &app_html_from_root(null_root),
             AppId::new("com.example.app").unwrap()
         )
@@ -129,7 +130,7 @@ fn parses_current_and_legacy_in_app_purchase_variants() {
     let mut legacy_true_root = app_root();
     set_path(&mut legacy_true_root, &[19, 0], json!(1));
     assert_eq!(
-        parse_app(
+        parse_app_html(
             &app_html_from_root(legacy_true_root),
             AppId::new("com.example.app").unwrap()
         )
@@ -141,7 +142,7 @@ fn parses_current_and_legacy_in_app_purchase_variants() {
     let mut legacy_false_root = app_root();
     set_path(&mut legacy_false_root, &[19, 0], json!(0));
     assert_eq!(
-        parse_app(
+        parse_app_html(
             &app_html_from_root(legacy_false_root),
             AppId::new("com.example.app").unwrap()
         )
@@ -165,7 +166,7 @@ fn does_not_report_target_sdk_slot_as_android_version() {
             &[140],
             json!([[null, []], [target_slot, [null, []]]]),
         );
-        let app = parse_app(
+        let app = parse_app_html(
             &app_html_from_root(root),
             AppId::new("com.example.app").unwrap(),
         )
@@ -180,7 +181,7 @@ fn does_not_report_target_sdk_slot_as_android_version() {
         json!([[[["1.0"]]], [[[36]], [[[26, "8.0"]]]]]),
     );
     assert_eq!(
-        parse_app(
+        parse_app_html(
             &app_html_from_root(min_os_root),
             AppId::new("com.example.app").unwrap(),
         )
@@ -194,7 +195,7 @@ fn does_not_report_target_sdk_slot_as_android_version() {
         let mut empty_root = app_root();
         set_path(&mut empty_root, &[140, 1, 1, 0, 0, 1], json!(empty));
         assert_eq!(
-            parse_app(
+            parse_app_html(
                 &app_html_from_root(empty_root),
                 AppId::new("com.example.app").unwrap(),
             )
@@ -221,7 +222,7 @@ fn falls_back_to_legal_developer_address_when_primary_slot_is_null() {
             ["1 Example Way\nExample City"]
         ]),
     );
-    let fallback_app = parse_app(
+    let fallback_app = parse_app_html(
         &app_html_from_root(fallback_root),
         AppId::new("com.example.app").unwrap(),
     )
@@ -241,7 +242,7 @@ fn falls_back_to_legal_developer_address_when_primary_slot_is_null() {
             ["1 Example Way\nExample City"]
         ]),
     );
-    let primary_app = parse_app(
+    let primary_app = parse_app_html(
         &app_html_from_root(primary_root),
         AppId::new("com.example.app").unwrap(),
     )
@@ -266,7 +267,7 @@ fn prefers_localized_description_and_decodes_html_text_fields() {
     set_path(&mut root, &[73, 0, 1], json!("Fast &amp; reliable"));
     set_path(&mut root, &[144, 1, 1], json!("What&#39;s new<br>Fixes"));
 
-    let app = parse_app(
+    let app = parse_app_html(
         &app_html_from_root(root),
         AppId::new("com.example.app").unwrap(),
     )
@@ -289,7 +290,7 @@ fn marks_machine_translated_descriptions_and_keeps_the_original() {
     use serde_json::json;
 
     let app_id = AppId::new("com.example.app").unwrap();
-    let original = parse_app(&app_html_from_root(app_root()), app_id.clone()).unwrap();
+    let original = parse_app_html(&app_html_from_root(app_root()), app_id.clone()).unwrap();
     assert_eq!(original.description_translation, None);
 
     let mut root = app_root();
@@ -302,7 +303,7 @@ fn marks_machine_translated_descriptions_and_keeps_the_original() {
             "French (France)"
         ]),
     );
-    let translated = parse_app(&app_html_from_root(root), app_id).unwrap();
+    let translated = parse_app_html(&app_html_from_root(root), app_id).unwrap();
     assert_eq!(
         translated.overview.description.as_deref(),
         Some("Ligne une\r\nLigne deux")
@@ -331,12 +332,12 @@ fn reads_every_field_when_the_record_tail_is_folded() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, fold_tail};
 
     let app_id = AppId::new("com.example.app").unwrap();
-    let positional = parse_app(&app_html_from_root(app_root()), app_id.clone()).unwrap();
+    let positional = parse_app_html(&app_html_from_root(app_root()), app_id.clone()).unwrap();
     assert!(positional.updated.is_some());
     assert!(positional.version.is_some());
     for keep in [1, 60, 100, 141] {
         let folded = fold_tail(&app_root(), keep);
-        let parsed = parse_app(&app_html_from_root(folded), app_id.clone()).unwrap();
+        let parsed = parse_app_html(&app_html_from_root(folded), app_id.clone()).unwrap();
         assert_eq!(parsed, positional, "first {keep} fields are positional");
     }
 }
@@ -347,7 +348,7 @@ fn folded_record_without_in_app_purchases_reports_false() {
 
     let mut root = app_root();
     set_path(&mut root, &[19], serde_json::Value::Null);
-    let app = parse_app(
+    let app = parse_app_html(
         &app_html_from_root(fold_tail(&root, 1)),
         AppId::new("com.example.app").unwrap(),
     )
@@ -357,7 +358,7 @@ fn folded_record_without_in_app_purchases_reports_false() {
 
 #[test]
 fn details_serialize_as_one_flat_object_and_round_trip() {
-    let app = parse_app(
+    let app = parse_app_html(
         &crate::test_support::fixtures::app_html(),
         AppId::new("com.example.app").unwrap(),
     )
@@ -376,4 +377,81 @@ fn details_serialize_as_one_flat_object_and_round_trip() {
     let earlier: AppDetails = serde_json::from_value(value).unwrap();
     assert_eq!(earlier.availability, None);
     assert_eq!(earlier.available, app.available);
+}
+
+#[test]
+fn call_answers_and_the_details_page_yield_the_same_details() {
+    use crate::test_support::fixtures::{app_html, app_root, apps_rpc};
+
+    let app_id = AppId::new("com.example.app").unwrap();
+    let from_page = parse_app_html(&app_html(), app_id.clone()).unwrap();
+    let answers = parse_apps(&apps_rpc([(0, Ok(app_root()))]), &[app_id]).unwrap();
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0].as_ref().unwrap(), &from_page);
+}
+
+#[test]
+fn answers_are_matched_by_tag_and_fail_one_by_one() {
+    use crate::test_support::fixtures::{app_root, apps_rpc, set_path};
+
+    let app_ids = ["one", "two", "three", "four"]
+        .map(|name| AppId::new(format!("com.example.{name}")).unwrap());
+    let titled = |title: &str| {
+        let mut root = app_root();
+        set_path(&mut root, &[0, 0], serde_json::json!(title));
+        root
+    };
+    // Google answers in any order; the fourth application has no answer.
+    let body = apps_rpc([
+        (2, Ok(titled("Third"))),
+        (1, Err(5)),
+        (0, Ok(titled("First"))),
+    ]);
+    let answers = parse_apps(&body, &app_ids).unwrap();
+    let first = answers[0].as_ref().unwrap();
+    assert_eq!(first.overview.title, "First");
+    assert_eq!(first.overview.app_id, app_ids[0]);
+    assert!(matches!(
+        answers[1].as_ref().unwrap_err(),
+        Error::AppNotFound { app_id } if app_id == "com.example.two"
+    ));
+    assert_eq!(answers[2].as_ref().unwrap().overview.title, "Third");
+    assert_eq!(
+        answers[3].as_ref().unwrap_err().kind(),
+        crate::ErrorKind::UnexpectedResponse
+    );
+}
+
+#[test]
+fn the_details_call_requests_exactly_the_fields_the_parser_reads() {
+    use crate::{
+        Locale,
+        protocol::apps_request,
+        test_support::fixtures::{app_root, apps_rpc, rpc_calls, set_path},
+    };
+
+    let app_ids = [AppId::new("com.example.app").unwrap()];
+    let request = apps_request(&app_ids, &Locale::default());
+    let requested = rpc_calls(&request)[0].1[2][0].clone();
+    let parse = |record| {
+        parse_apps(&apps_rpc([(0, Ok(record))]), &app_ids)
+            .unwrap()
+            .remove(0)
+            .ok()
+    };
+    let mut record = app_root();
+    let translation = serde_json::json!([[[null, "Translated"]], "English", "French"]);
+    set_path(&mut record, &[12], translation);
+    set_path(&mut record, &[19, 0], serde_json::json!("$0.99 per item"));
+    let complete = parse(record.clone());
+    for index in 0..record.as_array().unwrap().len() {
+        let mut without_field = record.clone();
+        without_field[index] = serde_json::Value::Null;
+        let number = serde_json::json!(index + 1);
+        assert_eq!(
+            requested.as_array().unwrap().contains(&number),
+            parse(without_field) != complete,
+            "field {number}"
+        );
+    }
 }

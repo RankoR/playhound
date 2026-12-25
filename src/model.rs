@@ -112,6 +112,18 @@ impl fmt::Display for AppId {
     }
 }
 
+impl From<AppId> for String {
+    fn from(app_id: AppId) -> Self {
+        app_id.0
+    }
+}
+
+impl From<&AppId> for String {
+    fn from(app_id: &AppId) -> Self {
+        app_id.0.clone()
+    }
+}
+
 impl FromStr for AppId {
     type Err = Error;
     fn from_str(value: &str) -> Result<Self> {

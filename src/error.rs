@@ -28,7 +28,7 @@ pub enum ErrorKind {
 }
 
 /// Errors returned by PlayHound.
-#[derive(Debug, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum Error {
     /// Invalid caller input.
