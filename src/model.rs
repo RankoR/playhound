@@ -526,11 +526,11 @@ pub struct Review {
     pub user_name: String,
     /// Reviewer avatar URL.
     pub user_image_url: Option<Url>,
-    /// Review creation or update instant.
+    /// Instant of the last edit, or of the creation of an unedited review.
     pub date: Option<Timestamp>,
     /// Star score from one through five.
     pub score: u8,
-    /// Review title, when supplied separately.
+    /// Review title. Google keeps one for few reviews.
     pub title: Option<String>,
     /// Review body.
     pub text: Option<String>,

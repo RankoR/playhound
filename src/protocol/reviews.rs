@@ -35,7 +35,7 @@ pub(crate) fn parse_reviews(input: &str) -> Result<Page<Review>> {
                 score,
                 user_image_url: parser::url(raw, &[1, 1, 3, 2]),
                 date: parser::timestamp(raw, &[5, 0]),
-                title: None,
+                title: parser::nonempty_text(raw, &[3]),
                 text: parser::text(raw, &[4]),
                 developer_reply: reply_text.map(|text| DeveloperReply {
                     text,

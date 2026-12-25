@@ -317,6 +317,7 @@ pub(crate) fn reviews_rpc() -> String {
         json!("https://example.invalid/user.png"),
     );
     set_path(&mut review, &[2], json!(5));
+    set_path(&mut review, &[3], json!("Example title"));
     set_path(&mut review, &[4], json!("Example review"));
     set_path(&mut review, &[5, 0], json!(1_600_000_000));
     set_path(&mut review, &[6], json!(7));

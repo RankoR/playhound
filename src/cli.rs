@@ -359,8 +359,12 @@ fn apps_human(apps: &[playhound::AppOverview]) {
 
 fn reviews_human(reviews: &[playhound::Review]) {
     for review in reviews {
+        let title = review
+            .title
+            .as_ref()
+            .map_or_else(String::new, |title| format!("{title} - "));
         println!(
-            "[{}/5] {}: {}",
+            "[{}/5] {}: {title}{}",
             review.score,
             review.user_name,
             review.text.as_deref().unwrap_or("")

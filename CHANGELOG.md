@@ -54,6 +54,7 @@ All notable changes are documented here. This project follows Semantic Versionin
   `FAMILY_*` categories, and the Android Auto category.
 - A search or collection answer in which no entry can be read is an
   `UnexpectedResponse` instead of an empty list.
+- Review titles are read. `Review::title` was always `None`.
 
 ## [0.2.0] - 2026-12-25
 
