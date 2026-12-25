@@ -24,6 +24,7 @@ cli = ["dep:clap", "dep:tokio", "dep:tracing-subscriber"]
 blocking = ["reqwest/blocking"]
 
 [dependencies]
+base64 = "0.23"
 clap = { version = "4.6", features = ["derive", "env"], optional = true }
 futures-util = "0.3"
 futures-timer = "3"

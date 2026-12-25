@@ -81,6 +81,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   numeric `developer_id` of application details.
 - Add `AppDetails::permissions`, the permissions in the groups that Google Play
   shows.
+- Add `AppDetails::signing_certificates`, the SHA-1 and SHA-256 fingerprints of
+  the certificates that sign the application.
 
 ## [0.2.0] - 2026-12-25
 

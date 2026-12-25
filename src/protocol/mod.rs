@@ -7,6 +7,7 @@ mod list;
 mod permissions;
 mod reviews;
 mod search;
+mod signing;
 mod suggestions;
 mod wire;
 

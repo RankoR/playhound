@@ -5,6 +5,7 @@ use crate::{
         common::{has_field, record_overview, storefront_url},
         data_safety::data_safety,
         permissions::permissions,
+        signing::signing_certificates,
     },
 };
 
@@ -80,6 +81,7 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         comments: Vec::new(),
         data_safety: data_safety(root),
         permissions: permissions(root),
+        signing_certificates: signing_certificates(root),
         from_web_page: false,
     })
 }
