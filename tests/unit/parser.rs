@@ -11,19 +11,19 @@ fn extracts_script_json_without_evaluating_javascript() {
 fn parses_clean_and_chunked_rpc_envelopes() {
     let clean = r#"[["wrb.fr","RPC","[1,2]",null]]"#;
     assert_eq!(
-        parse_rpc_response(clean, "RPC").unwrap(),
+        parse_rpc_response(clean, "RPC", "test").unwrap(),
         serde_json::json!([1, 2])
     );
     let chunked = format!(")]}}'\n12\n{clean}\n");
     assert_eq!(
-        parse_rpc_response(&chunked, "RPC").unwrap(),
+        parse_rpc_response(&chunked, "RPC", "test").unwrap(),
         serde_json::json!([1, 2])
     );
 }
 
 #[test]
 fn malformed_input_is_an_error_not_a_panic() {
-    assert!(parse_rpc_response("not json", "RPC").is_err());
+    assert!(parse_rpc_response("not json", "RPC", "test").is_err());
     assert!(
         parse_html_data("<html><script>broken</script></html>")
             .unwrap()
@@ -35,7 +35,7 @@ proptest::proptest! {
     #[test]
     fn arbitrary_text_never_panics_html_or_rpc_parsers(input in ".{0,2048}") {
         let _ = parse_html_data(&input);
-        let _ = parse_rpc_response(&input, "RPC");
+        let _ = parse_rpc_response(&input, "RPC", "test");
     }
 }
 
@@ -85,4 +85,46 @@ fn field_lookup_prefers_positional_values_and_keeps_explicit_nulls() {
     assert_eq!(at(&message, &[1]), Some(&Value::Null));
     assert_eq!(at(&serde_json::json!([]), &[0]), None);
     assert_eq!(at(&serde_json::json!({"1": "root"}), &[0]), None);
+}
+
+#[test]
+fn rejected_rpc_rows_keep_their_status_code() {
+    let rejected = r#"[["wrb.fr","RPC",null,null,null,[5],"generic"],["di",12]]"#;
+    let chunked = format!(")]}}'\n\n58\n{rejected}\n");
+    for input in [rejected, chunked.as_str()] {
+        let error = parse_rpc_response(input, "RPC", "test").unwrap_err();
+        assert!(matches!(
+            error,
+            Error::RpcStatus {
+                operation: "test",
+                code: 5
+            }
+        ));
+        assert_eq!(error.kind(), crate::ErrorKind::RpcStatus);
+        assert_eq!(
+            error.to_string(),
+            "test request rejected with RPC status 5 (not found)"
+        );
+    }
+}
+
+#[test]
+fn rpc_rows_without_body_or_status_are_unexpected() {
+    for input in [
+        r#"[["wrb.fr","RPC",null,null,null,null,"generic"]]"#,
+        r#"[["wrb.fr","RPC",null]]"#,
+        r#"[["wrb.fr","OTHER","[1]",null]]"#,
+    ] {
+        let error = parse_rpc_response(input, "RPC", "test").unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
+    }
+}
+
+#[test]
+fn rpc_answer_is_found_among_rows_of_other_calls() {
+    let input = r#"[["wrb.fr","OTHER","[1]",null],["wrb.fr","RPC","[2]",null]]"#;
+    assert_eq!(
+        parse_rpc_response(input, "RPC", "test").unwrap(),
+        serde_json::json!([2])
+    );
 }

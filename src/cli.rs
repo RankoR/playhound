@@ -92,6 +92,7 @@ enum Command {
         app_id: String,
         #[arg(long, default_value = "newest", value_parser = parse_review_sort)]
         sort: ReviewSort,
+        /// Reviews per page, from 1 through 4500.
         #[arg(long, default_value_t = 100)]
         page_size: usize,
         #[arg(long)]
@@ -383,7 +384,10 @@ fn exit_code(error: &Error) -> ExitCode {
         ErrorKind::InvalidInput | ErrorKind::Configuration => 2,
         ErrorKind::NotFound => 3,
         ErrorKind::RateLimited => 4,
-        ErrorKind::HttpStatus | ErrorKind::Transport | ErrorKind::ResponseTooLarge => 5,
+        ErrorKind::HttpStatus
+        | ErrorKind::RpcStatus
+        | ErrorKind::Transport
+        | ErrorKind::ResponseTooLarge => 5,
         ErrorKind::UnexpectedResponse | ErrorKind::Parse => 6,
         _ => 1,
     })

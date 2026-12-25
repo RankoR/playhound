@@ -1,7 +1,7 @@
 use crate::{Error, Result, parser};
 
 pub(crate) fn parse_suggestions(input: &str) -> Result<Vec<String>> {
-    let data = parser::parse_rpc_response(input, "IJ4APc")?;
+    let data = parser::parse_rpc_response(input, "IJ4APc", "suggestions")?;
     let invalid = || Error::unexpected("suggestions", "invalid suggestion-list root");
     if !data.is_array() {
         return Err(invalid());

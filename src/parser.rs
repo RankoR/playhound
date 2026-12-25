@@ -47,56 +47,83 @@ fn extract_ds_key(script: &str) -> Option<String> {
     key.starts_with("ds:").then(|| key.to_owned())
 }
 
-pub(crate) fn parse_rpc_response(input: &str, rpc_id: &str) -> Result<Value> {
-    let input = input.strip_prefix(")]}'").unwrap_or(input).trim();
-    if let Ok(value) = serde_json::from_str::<Value>(input)
-        && let Some(inner) = find_rpc_inner(&value, rpc_id)?
-    {
-        return Ok(inner);
-    }
-    for line in input
-        .lines()
-        .map(str::trim)
-        .filter(|line| line.starts_with("[["))
-    {
-        if let Ok(value) = serde_json::from_str::<Value>(line)
-            && let Some(inner) = find_rpc_inner(&value, rpc_id)?
-        {
-            return Ok(inner);
+/// One `wrb.fr` row of a batchexecute response.
+struct RpcRow<'a> {
+    rpc_id: &'a str,
+    body: Option<&'a str>,
+    status: Option<u32>,
+}
+
+/// Decodes the payload of the first row that answers `rpc_id`.
+pub(crate) fn parse_rpc_response(
+    input: &str,
+    rpc_id: &str,
+    operation: &'static str,
+) -> Result<Value> {
+    for envelope in rpc_envelopes(input) {
+        let mut rows = Vec::new();
+        collect_rpc_rows(&envelope, &mut rows);
+        if let Some(row) = rows.iter().find(|row| row.rpc_id == rpc_id) {
+            return rpc_payload(row, operation);
         }
     }
     Err(Error::unexpected(
-        "RPC",
+        operation,
         format!("no valid {rpc_id} envelope"),
     ))
 }
 
-fn find_rpc_inner(value: &Value, rpc_id: &str) -> Result<Option<Value>> {
-    let Some(rows) = value.as_array() else {
-        return Ok(None);
-    };
-    for row in rows {
-        if let Some(columns) = row.as_array() {
-            if columns.first().and_then(Value::as_str) == Some("wrb.fr")
-                && columns.get(1).and_then(Value::as_str) == Some(rpc_id)
-            {
-                let inner = columns
-                    .get(2)
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| Error::unexpected("RPC", "matched envelope has no JSON body"))?;
-                return serde_json::from_str(inner)
-                    .map(Some)
-                    .map_err(|error| Error::Parse {
-                        operation: "RPC",
-                        message: error.to_string(),
-                    });
-            }
-            if let Some(found) = find_rpc_inner(row, rpc_id)? {
-                return Ok(Some(found));
-            }
+/// Returns the plain envelope, or every chunk of a length-prefixed response.
+fn rpc_envelopes(input: &str) -> Vec<Value> {
+    let input = input.strip_prefix(")]}'").unwrap_or(input).trim();
+    serde_json::from_str(input).map_or_else(
+        |_| {
+            input
+                .lines()
+                .map(str::trim)
+                .filter(|line| line.starts_with("[["))
+                .filter_map(|line| serde_json::from_str(line).ok())
+                .collect()
+        },
+        |envelope| vec![envelope],
+    )
+}
+
+fn collect_rpc_rows<'a>(value: &'a Value, output: &mut Vec<RpcRow<'a>>) {
+    for row in value.as_array().into_iter().flatten() {
+        let Some(columns) = row.as_array() else {
+            continue;
+        };
+        if columns.first().and_then(Value::as_str) == Some("wrb.fr")
+            && let Some(rpc_id) = columns.get(1).and_then(Value::as_str)
+        {
+            output.push(RpcRow {
+                rpc_id,
+                body: columns.get(2).and_then(Value::as_str),
+                // A failed call has no body and carries `[code, ...]` here.
+                status: columns
+                    .get(5)
+                    .and_then(|status| status.get(0))
+                    .and_then(Value::as_u64)
+                    .and_then(|code| u32::try_from(code).ok()),
+            });
+        } else {
+            collect_rpc_rows(row, output);
         }
     }
-    Ok(None)
+}
+
+fn rpc_payload(row: &RpcRow<'_>, operation: &'static str) -> Result<Value> {
+    let Some(body) = row.body else {
+        return Err(row.status.map_or_else(
+            || Error::unexpected(operation, "matched envelope has no JSON body"),
+            |code| Error::RpcStatus { operation, code },
+        ));
+    };
+    serde_json::from_str(body).map_err(|error| Error::Parse {
+        operation,
+        message: error.to_string(),
+    })
 }
 
 /// Walks a path of zero-based protobuf field indexes through nested messages.

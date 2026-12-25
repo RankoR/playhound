@@ -7,7 +7,7 @@ use crate::{
     RetryPolicy, Review, ReviewQuery, SearchQuery, SuggestionQuery,
     config::ClientConfig,
     protocol,
-    request::{validate_app_id, validate_limit, validate_nonempty},
+    request::{validate_app_id, validate_limit, validate_nonempty, validate_review_page_size},
     transport::{DynAsyncTransport, HttpRequest, ReqwestTransport, classify},
 };
 
@@ -194,8 +194,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns an error for invalid input, transport failure, or an unrecognized
-    /// upstream response. If fetching or parsing a continuation page fails, the
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response. If fetching or parsing a continuation page fails, the
     /// error is returned rather than partial results from earlier pages.
     pub async fn search(&self, request: impl Into<SearchQuery>) -> Result<Vec<AppOverview>> {
         let request = request.into();
@@ -243,8 +243,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns an error for invalid input, transport failure, or an unrecognized
-    /// upstream response.
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response.
     pub async fn list(&self, request: ListQuery) -> Result<Vec<AppOverview>> {
         validate_limit("list limit", request.limit)?;
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
@@ -259,11 +259,11 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns an error for invalid input, transport failure, or an unrecognized
-    /// upstream response.
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response.
     pub async fn reviews(&self, request: ReviewQuery) -> Result<Page<Review>> {
         let app_id = validate_app_id(&request.app_id)?;
-        validate_limit("review page size", request.page_size)?;
+        validate_review_page_size(request.page_size)?;
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
         let wire = protocol::review_request(&request, &app_id, locale);
         protocol::parse_reviews(&self.execute(wire).await?)
@@ -273,8 +273,8 @@ impl Client {
     ///
     /// # Errors
     ///
-    /// Returns an error for invalid input, transport failure, or an unrecognized
-    /// upstream response.
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response.
     pub async fn suggestions(&self, request: impl Into<SuggestionQuery>) -> Result<Vec<String>> {
         let request = request.into();
         validate_nonempty("suggestion term", &request.term)?;

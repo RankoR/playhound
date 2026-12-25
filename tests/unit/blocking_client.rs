@@ -191,3 +191,16 @@ fn blocking_search_returns_error_when_continuation_page_fails() {
     assert_eq!(error.kind(), crate::ErrorKind::HttpStatus);
     assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }
+
+#[test]
+fn blocking_review_page_size_is_validated_before_transmission() {
+    let transport = FakeBlockingTransport::new([]);
+    let client = Client::with_test_transport(transport.clone());
+    for page_size in [0, 4501] {
+        let error = client
+            .reviews(ReviewQuery::new("com.example.app").page_size(page_size))
+            .unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}

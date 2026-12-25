@@ -328,12 +328,13 @@ for review in &page.items {
 ```
 
 `ReviewSort` values are `Newest`, `Rating`, and `Helpfulness`. The
-default is newest-first with a page size of 100. Google Play returns an empty
-review list both when an application has no reviews in the requested locale and
-when the application ID does not exist, so `reviews` returns an empty `Page` in
-both cases.
+default is newest-first with a page size of 100; the largest accepted page size
+is 4500. Google Play returns an empty review list both when an application has
+no reviews in the requested locale and when the application ID does not exist,
+so `reviews` returns an empty `Page` in both cases.
 
-Review pagination tokens are opaque. Pass them back unchanged:
+Review pagination tokens are opaque. Pass them back unchanged and keep the sort
+order they were issued for:
 
 ```rust
 use playhound::{Client, ReviewQuery};
@@ -551,8 +552,9 @@ let client = Client::builder()
 ```
 
 Only transient read-only failures are retried: transport failures, rate limits,
-and service-unavailable responses. Other HTTP statuses, invalid inputs, parsing
-errors, and upstream response drift are returned immediately.
+and service-unavailable responses. Other HTTP statuses, rejected storefront
+calls, invalid inputs, parsing errors, and upstream response drift are returned
+immediately.
 
 A valid server `Retry-After` delay is honored by default and capped by the
 configured maximum delay. Set `.honor_retry_after(false)` to always use local
@@ -610,6 +612,9 @@ metadata:
 - release date and update timestamp;
 - version and recent changes;
 - additional comments.
+
+`score`, `histogram`, and `reviews` describe the requested country. `ratings`
+and the install counts are global.
 
 Optional fields are `None` when Google omits them. `available` is `Some(false)`
 when a listing explicitly indicates unavailability. Google leaves the
@@ -674,9 +679,10 @@ match client.app("com.example.app").await {
 | `ErrorKind` | Meaning |
 | --- | --- |
 | `InvalidInput` | A request argument failed validation. |
-| `NotFound` | The requested application was confirmed missing. |
+| `NotFound` | The application does not exist, was removed, or is blocked in the requested country. |
 | `RateLimited` | Google Play returned a rate-limit/service-unavailable response. |
 | `HttpStatus` | Another non-success HTTP status was returned. |
+| `RpcStatus` | Google answered with HTTP 200 but rejected the storefront call. |
 | `Transport` | DNS, connection, TLS, timeout, or body-read failure. |
 | `ResponseTooLarge` | The configured response-size limit was exceeded. |
 | `UnexpectedResponse` | Google returned an unknown response shape. |
@@ -685,6 +691,16 @@ match client.app("com.example.app").await {
 
 `UnexpectedResponse` is deliberately distinct from `NotFound`: upstream
 format drift is not reported as a missing application.
+
+Google gives the same not-found answer for an ID that never existed, for a
+removed application, and for one that is blocked in the requested country. Try
+another country before treating an application as gone. An application that is
+merely not offered in a country usually still has a listing there, with
+`available: Some(false)`.
+
+`RpcStatus` carries Google's status code. Code 5 means "not found", but Google
+also uses it for an invalid page token or argument, so it does not prove that
+an application is missing.
 
 ## CLI installation
 
@@ -798,7 +814,7 @@ Review-specific options:
 | Option | Values | Default |
 | --- | --- | --- |
 | `--sort <SORT>` | `newest`, `rating`, `helpfulness` | `newest` |
-| `--page-size <N>` | Positive integer | 100 |
+| `--page-size <N>` | 1 through 4500 | 100 |
 | `--page-token <TOKEN>` | Opaque token | None |
 | `--pages <N>` | Positive integer | 1 |
 
@@ -899,9 +915,9 @@ CLI exit statuses:
 | --- | --- |
 | 0 | Success |
 | 2 | Invalid input or client configuration |
-| 3 | Application not found |
+| 3 | Application not found in the requested country |
 | 4 | Rate limited |
-| 5 | HTTP, transport, TLS, timeout, or response-size failure |
+| 5 | HTTP, RPC status, transport, TLS, timeout, or response-size failure |
 | 6 | Upstream response drift or parsing failure |
 | 1 | Other failure |
 

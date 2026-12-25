@@ -1,7 +1,7 @@
 use crate::{AppOverview, Error, Result, parser, protocol::common::card_overview};
 
 pub(crate) fn parse_list(input: &str) -> Result<Vec<AppOverview>> {
-    let data = parser::parse_rpc_response(input, "vyAe2")?;
+    let data = parser::parse_rpc_response(input, "vyAe2", "list")?;
     // An empty chart is a filled message without a section list.
     let filled = parser::at(&data, &[0])
         .and_then(serde_json::Value::as_array)
