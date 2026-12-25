@@ -74,6 +74,10 @@ fn blocking_builder_rejects_invalid_limits_before_creating_a_transport() {
             .kind(),
         crate::ErrorKind::Configuration
     );
+    for interval in [Duration::ZERO, Duration::MAX] {
+        let error = Client::builder().request_interval(interval).build();
+        assert_eq!(error.unwrap_err().kind(), crate::ErrorKind::Configuration);
+    }
 }
 
 #[test]

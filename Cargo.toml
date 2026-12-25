@@ -22,6 +22,8 @@ exclude = [".agents/", ".codex/", ".github/", "xtask/"]
 default = ["cli"]
 cli = ["dep:clap", "dep:tokio", "dep:tracing-subscriber"]
 blocking = ["reqwest/blocking"]
+# For the live check of this repository only. It has no stable interface.
+unstable-live-check = []
 
 [dependencies]
 base64 = "0.23"

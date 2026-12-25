@@ -121,6 +121,9 @@ impl Default for RetryPolicy {
     }
 }
 
+/// The rate limiter panics when an interval is centuries long.
+const MAX_REQUEST_INTERVAL: Duration = Duration::from_secs(365 * 24 * 60 * 60);
+
 #[derive(Clone, Debug)]
 pub(crate) struct ClientConfig {
     pub locale: crate::Locale,
@@ -129,9 +132,27 @@ pub(crate) struct ClientConfig {
     pub request_timeout: Duration,
     pub connect_timeout: Duration,
     pub max_response_bytes: usize,
-    pub requests_per_second: Option<std::num::NonZeroU32>,
+    pub request_interval: Option<Duration>,
     pub retry_policy: RetryPolicy,
     pub accept_invalid_certs: bool,
+}
+
+impl ClientConfig {
+    pub fn set_requests_per_second(&mut self, rate: std::num::NonZeroU32) {
+        let interval = Duration::from_secs(1) / rate.get();
+        self.request_interval = Some(interval.max(Duration::from_nanos(1)));
+    }
+
+    pub fn validate_request_interval(&self) -> Result<()> {
+        match self.request_interval {
+            Some(interval) if interval.is_zero() || interval > MAX_REQUEST_INTERVAL => {
+                Err(Error::Configuration {
+                    message: "request interval must be nonzero and at most a year".into(),
+                })
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 impl Default for ClientConfig {
@@ -143,7 +164,7 @@ impl Default for ClientConfig {
             request_timeout: Duration::from_secs(30),
             connect_timeout: Duration::from_secs(10),
             max_response_bytes: 32 * 1024 * 1024,
-            requests_per_second: None,
+            request_interval: None,
             retry_policy: RetryPolicy::none(),
             accept_invalid_certs: false,
         }
