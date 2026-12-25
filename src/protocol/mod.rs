@@ -4,6 +4,7 @@ mod common;
 mod data_safety;
 mod developer;
 mod list;
+mod permissions;
 mod reviews;
 mod search;
 mod suggestions;

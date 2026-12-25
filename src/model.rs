@@ -7,8 +7,10 @@ use url::Url;
 use crate::{Error, Result};
 
 mod data_safety;
+mod permissions;
 
 pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
+pub use permissions::PermissionGroup;
 
 macro_rules! string_enum {
     ($name:ident { $($variant:ident => $value:literal),+ $(,)? }) => {
@@ -550,6 +552,10 @@ pub struct AppDetails {
     /// Data-safety declaration, when the developer made one. Never set when
     /// [`from_web_page`](Self::from_web_page) is `true`.
     pub data_safety: Option<DataSafety>,
+    /// Permissions in the groups that Google Play shows. Empty when the
+    /// application needs none, and for the few that Google sends no list for.
+    #[serde(default)]
+    pub permissions: Vec<PermissionGroup>,
     /// Whether the details come from the page of the website.
     ///
     /// PlayHound reads that page when Google refuses the details call. The page

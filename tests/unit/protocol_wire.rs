@@ -106,8 +106,9 @@ fn details_calls_are_tagged_with_their_position() {
     let wire = apps_request(&app_ids, &Locale::default());
     let calls = rpc_calls(&wire);
     // Google rejects the recent-changes field without the option at index 22.
-    let mut options = vec![Value::Null; 22];
-    options.push(json!([1]));
+    let mut options = vec![Value::Null; 23];
+    options[7] = json!([null, 2]);
+    options[22] = json!([1]);
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[1].0, "Ws7gDc");
     assert_eq!(
