@@ -158,10 +158,8 @@ pub(crate) fn card_overviews(cards: &[Value], operation: &'static str) -> Option
 }
 
 fn image_urls(root: &Value, path: &[usize]) -> Vec<Url> {
-    parser::at(root, path)
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
+    parser::items(root, path)
+        .iter()
         .filter_map(|image| parser::url(image, &[3, 2]))
         .collect()
 }

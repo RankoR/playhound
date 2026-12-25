@@ -70,6 +70,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Add `AppOverview::sale` with the original price, discount, and end of a running
   sale, `in_app_price_range`, and `in_play_pass`, for details and for search and
   collection results. Add `AppDetails::contains_ads`.
+- Add `AppDetails::data_safety`, the data-safety declaration with typed data
+  types, categories, and purposes, and `AppDetails::from_web_page`, which marks
+  details from the page of the website, where the declaration is missing.
 
 ## [0.2.0] - 2026-12-25
 

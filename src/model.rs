@@ -6,6 +6,10 @@ use url::Url;
 
 use crate::{Error, Result};
 
+mod data_safety;
+
+pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
+
 macro_rules! string_enum {
     ($name:ident { $($variant:ident => $value:literal),+ $(,)? }) => {
         #[doc = concat!("A typed ", stringify!($name), " value accepted by Google Play.")]
@@ -543,6 +547,16 @@ pub struct AppDetails {
     pub recent_changes: Option<String>,
     /// Additional listing comments, when supplied.
     pub comments: Vec<String>,
+    /// Data-safety declaration, when the developer made one. Never set when
+    /// [`from_web_page`](Self::from_web_page) is `true`.
+    pub data_safety: Option<DataSafety>,
+    /// Whether the details come from the page of the website.
+    ///
+    /// PlayHound reads that page when Google refuses the details call. The page
+    /// lacks some of the data; the documentation of these fields says so. JSON
+    /// from PlayHound 0.2.0 has neither these fields nor this mark.
+    #[serde(default)]
+    pub from_web_page: bool,
 }
 
 /// Developer response to a user review.

@@ -54,6 +54,20 @@ fn scalar_extractors_handle_localized_and_invalid_values() {
 }
 
 #[test]
+fn fields_lists_set_fields_of_plain_and_folded_messages() {
+    let numbers = |message: serde_json::Value| {
+        let numbers: Vec<_> = fields(&message).iter().map(|(number, _)| *number).collect();
+        numbers
+    };
+    assert_eq!(numbers(serde_json::json!([null, "a", null, "b"])), [2, 4]);
+    let folded = serde_json::json!(["a", null, {"7": "b", "5": null, "x": 1}]);
+    assert_eq!(numbers(folded), [1, 7]);
+    assert_eq!(numbers(serde_json::json!("text")).len(), 0);
+    assert_eq!(items(&serde_json::json!([[1, 2]]), &[0]).len(), 2);
+    assert_eq!(items(&serde_json::json!([]), &[0]).len(), 0);
+}
+
+#[test]
 fn html_to_plain_text_decodes_entities_and_preserves_breaks() {
     assert_eq!(
         html_to_plain_text(

@@ -198,6 +198,30 @@ fn field(message: &Value, index: usize) -> Option<&Value> {
     folded.get(&(index + 1).to_string()).or(value)
 }
 
+/// Returns the elements of a list, or nothing when the list is missing.
+pub(crate) fn items<'a>(value: &'a Value, path: &[usize]) -> &'a [Value] {
+    at(value, path)
+        .and_then(Value::as_array)
+        .map_or(&[], Vec::as_slice)
+}
+
+/// Returns the fields of a message that are set, with their numbers.
+pub(crate) fn fields(message: &Value) -> Vec<(u64, &Value)> {
+    let (folded, positional) = match items(message, &[]).split_last() {
+        Some((Value::Object(folded), positional)) => (Some(folded), positional),
+        _ => (None, items(message, &[])),
+    };
+    let folded = folded
+        .into_iter()
+        .flatten()
+        .filter_map(|(number, value)| Some((number.parse().ok()?, value)));
+    (1..)
+        .zip(positional)
+        .chain(folded)
+        .filter(|(_, value)| !value.is_null())
+        .collect()
+}
+
 pub(crate) fn text(value: &Value, path: &[usize]) -> Option<String> {
     at(value, path)?.as_str().map(ToOwned::to_owned)
 }

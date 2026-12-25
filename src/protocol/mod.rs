@@ -1,5 +1,6 @@
 mod app;
 mod common;
+mod data_safety;
 mod list;
 mod reviews;
 mod search;
