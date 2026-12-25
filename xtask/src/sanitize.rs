@@ -71,8 +71,10 @@ fn sanitize_string(kind: FixtureKind, key: Option<&str>, text: &mut String) {
         Some("developer") => Some("Example Developer"),
         Some("developer_id") => Some("EXAMPLE_DEVELOPER"),
         Some("user_name") => Some("Example User"),
-        Some("description") => Some("Example application description."),
-        Some("description_html") => Some("Example application description.<br>Second line."),
+        Some("description" | "original_description") => Some("Example application description."),
+        Some("description_html" | "original_description_html") => {
+            Some("Example application description.<br>Second line.")
+        }
         Some("summary") => Some("Example application summary."),
         Some("developer_email") => Some("developer@example.invalid"),
         Some("developer_address") => Some("Example address"),

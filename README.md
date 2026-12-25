@@ -624,6 +624,7 @@ and the summary, and its description may be Google's translation.
 `AppDetails` contains an `overview: AppOverview` plus optional detailed
 metadata:
 
+- origin and original text of a machine-translated description;
 - install text and min/max install counts;
 - rating/review counts and star histogram;
 - availability, including pre-registration, and in-app-purchase declaration;

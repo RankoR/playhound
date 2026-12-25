@@ -43,6 +43,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   unavailable applications. **Breaking:** `available` is `Some(false)` for an
   application in pre-registration, which cannot be installed yet, and `None`
   for a status that PlayHound does not know.
+- `AppDetails::description_translation` marks a description that Google
+  translated by machine and holds the text the developer wrote.
 - Add the `TopNewFree`, `TopNewPaid`, and `Trending` collections, six
   `FAMILY_*` categories, and the Android Auto category.
 - A search or collection answer in which no entry can be read is an
