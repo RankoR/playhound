@@ -5,6 +5,7 @@ use crate::{
         common::{has_field, record_overview, storefront_url},
         compatibility::{MIN_SDK, TARGET_SDK, api_level, countries, pc_version, wear_os},
         data_safety::data_safety,
+        labels::{chart_rank, children, tags},
         permissions::permissions,
         signing::signing_certificates,
     },
@@ -88,6 +89,12 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         countries: countries(root),
         wear_os: wear_os(root),
         pc_version: pc_version(root),
+        chart_rank: chart_rank(root),
+        tags: tags(root),
+        content_descriptors: parser::nonempty_text(root, &[9, 2, 1]),
+        interactive_elements: parser::nonempty_text(root, &[9, 3, 1]),
+        children: children(root),
+        is_government: Some(has_field(root, 168)),
         from_web_page: false,
     })
 }

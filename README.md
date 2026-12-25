@@ -1026,12 +1026,18 @@ metadata:
 - all countries where the application is offered;
 - support for Wear OS watches, and the version for computers with the system
   requirements of a Windows build;
+- position in a chart of the requested country, when Google Play shows one;
+- tags of a game, such as `Match 3`, with an `id` that is not localized;
+- content descriptors and interactive elements of the content rating;
+- `children`, for applications with an audience of children: the ages, the
+  approval by teachers, and their notes;
+- the badge for applications of a government;
 - `from_web_page`, which is `true` when Google refused the details call and
   PlayHound read the page of the website instead. That page has no data-safety
-  declaration, certificates, countries, or watch support.
+  declaration, certificates, countries, watch support, or notes by teachers.
 
-`score`, `histogram`, `reviews`, and `pc_version` describe the requested country.
-`ratings`, `countries`, and the install counts are global.
+`score`, `histogram`, `reviews`, `pc_version`, and `chart_rank` describe the
+requested country. `ratings`, `countries`, and the install counts are global.
 
 Optional fields are `None` when Google omits them. `available` is `Some(false)`
 when the application cannot be installed in the requested country, either

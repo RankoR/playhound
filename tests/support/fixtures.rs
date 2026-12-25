@@ -121,7 +121,59 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[160, 0], data_safety_declaration());
     set_path(&mut root, &[74, 2], permission_groups());
     set_path(&mut root, &[71, 0], json!([signing_certificate()]));
+    set_listing_labels(&mut root);
     root
+}
+
+/// Chart position, content rating, tags, and approval by teachers.
+fn set_listing_labels(root: &mut Value) {
+    let link = |path: &str| json!([null, null, null, null, [null, null, path]]);
+    set_path(root, &[9, 2, 1], json!("Violence, Blood"));
+    set_path(root, &[9, 3, 1], json!("Users Interact"));
+    set_path(root, &[58], json!(["top free tools", [], "#12"]));
+    set_path(
+        root,
+        &[111],
+        json!([
+            2,
+            "6-12",
+            "Ages 6-12",
+            "Approved by teachers for: Ages 6-12",
+            null,
+            null,
+            1,
+            [[3, link("/example")], [4, link("/example")]]
+        ]),
+    );
+    set_path(
+        root,
+        &[116],
+        json!([
+            ["Appropriate for", ["Ages 6-12"]],
+            null,
+            ["Learning", ["Numbers", "Letters"]],
+            [["Content may vary", ["Made by users"]]]
+        ]),
+    );
+    set_path(
+        root,
+        &[118],
+        json!([
+            [[[
+                "Puzzle",
+                link("/store/apps/category/GAME_PUZZLE"),
+                "GAME_PUZZLE",
+                "/m/example1"
+            ]]],
+            [[
+                "Match 3",
+                link("/store/search?q=Match+3+games&c=apps"),
+                null,
+                "/genome/example2"
+            ]]
+        ]),
+    );
+    set_path(root, &[168], json!([[1]]));
 }
 
 /// Digests of an invented certificate: 19 zero bytes with `ff`, and 32 times `ab`.
