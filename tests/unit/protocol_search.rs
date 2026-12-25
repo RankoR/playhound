@@ -1,26 +1,65 @@
 use super::*;
-use crate::test_support::fixtures::{search_html, search_item, search_rpc};
+use crate::test_support::fixtures::{
+    empty_search_rpc, rejected_rpc, search_card, search_page_rpc, search_rpc,
+};
 
 #[test]
-fn parses_initial_and_continuation_search_pages() {
-    let html = search_html(
-        vec![search_item(Some("com.example.one"), "First")],
-        Some("NEXT"),
-    );
-    let (items, token) = parse_initial_search(&html).unwrap();
-    assert_eq!(items[0].title, "First");
-    assert_eq!(token.unwrap().expose(), "NEXT");
+fn parses_search_call_and_continuation_pages_alike() {
+    let body = search_rpc(vec![search_card("com.example.one", "First")], Some("NEXT"));
+    let first = parse_search(&body).unwrap();
+    assert_eq!(first.items[0].title, "First");
+    assert_eq!(first.next_page_token.unwrap().expose(), "NEXT");
 
-    let body = search_rpc(vec![search_item(Some("com.example.two"), "Second")], None);
-    let (items, token) = parse_search_page(&body).unwrap();
-    assert_eq!(items[0].app_id.as_str(), "com.example.two");
-    assert!(token.is_none());
+    let body = search_page_rpc(vec![search_card("com.example.two", "Second")], None);
+    let second = parse_search_page(&body).unwrap();
+    assert_eq!(second.items[0].app_id.as_str(), "com.example.two");
+    assert_eq!(second.items[0].is_free, Some(true));
+    assert_eq!(second.items[0].price.as_ref().unwrap().micros, 0);
+    assert!(second.next_page_token.is_none());
+}
+
+#[test]
+fn search_without_results_is_empty_and_unknown_shapes_are_errors() {
+    let folded = serde_json::json!([[{"4": [], "5": false, "6": ["TRACKING"]}]]);
+    for body in [
+        empty_search_rpc(),
+        crate::test_support::fixtures::rpc("lGYRle", folded),
+    ] {
+        let page = parse_search(&body).unwrap();
+        assert_eq!(page.items, Vec::new());
+        assert!(page.next_page_token.is_none());
+    }
+
+    for inner in [
+        serde_json::json!([]),
+        serde_json::json!([["unknown"]]),
+        serde_json::json!([[null, [[["unknown"]]]]]),
+    ] {
+        let body = crate::test_support::fixtures::rpc("lGYRle", inner.clone());
+        assert_eq!(
+            parse_search(&body).unwrap_err().kind(),
+            crate::ErrorKind::UnexpectedResponse
+        );
+        let body = crate::test_support::fixtures::rpc("qnKhOb", inner);
+        assert_eq!(
+            parse_search_page(&body).unwrap_err().kind(),
+            crate::ErrorKind::UnexpectedResponse
+        );
+    }
+    assert_eq!(
+        parse_search(&rejected_rpc("lGYRle", 3)).unwrap_err().kind(),
+        crate::ErrorKind::RpcStatus
+    );
 }
 
 #[test]
 fn parses_current_store_search_cards_without_treating_tracking_data_as_a_token() {
     let html = crate::test_support::fixtures::current_search_html(Some("CURRENT_TOKEN"));
-    let (items, token) = parse_initial_search(&html).unwrap();
+    let SearchPage {
+        items,
+        next_page_token: token,
+        ..
+    } = parse_search_html(&html).unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].app_id.as_str(), "com.example.current");
     assert_eq!(items[0].title, "Current Search App");
@@ -30,16 +69,28 @@ fn parses_current_store_search_cards_without_treating_tracking_data_as_a_token()
 #[test]
 fn discovers_current_results_after_a_featured_section() {
     let html = crate::test_support::fixtures::current_search_html_after_featured_section();
-    let (items, token) = parse_initial_search(&html).unwrap();
+    let SearchPage {
+        items,
+        next_page_token: token,
+        ..
+    } = parse_search_html(&html).unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].app_id.as_str(), "com.example.current");
     assert!(token.is_none());
 }
 
 #[test]
-fn skips_item_without_identity() {
-    let html = search_html(vec![search_item(None, "Missing")], None);
-    assert_eq!(parse_initial_search(&html).unwrap().0, Vec::new());
+fn skips_card_without_identity() {
+    let body = search_rpc(
+        vec![
+            serde_json::json!([["broken"]]),
+            search_card("com.example.one", "First"),
+        ],
+        None,
+    );
+    let page = parse_search(&body).unwrap();
+    assert_eq!(page.items.len(), 1);
+    assert_eq!(page.items[0].app_id.as_str(), "com.example.one");
 }
 
 #[test]
@@ -51,7 +102,11 @@ fn parses_hero_section_before_cards_and_extracts_real_continuation_token() {
         Some("REAL_CONT_TOKEN"),
         Some("IMPRESSION_TOKEN"),
     );
-    let (items, token) = parse_initial_search(&html).unwrap();
+    let SearchPage {
+        items,
+        next_page_token: token,
+        ..
+    } = parse_search_html(&html).unwrap();
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].app_id.as_str(), "com.example.hero");
     assert_eq!(items[0].developer_id.as_deref(), Some("HERO_DEV"));
@@ -89,7 +144,11 @@ fn hero_falls_back_to_details_url_and_deduplicates_cards() {
         None,
         Some("IMPRESSION_TOKEN"),
     );
-    let (items, token) = parse_initial_search(&html).unwrap();
+    let SearchPage {
+        items,
+        next_page_token: token,
+        ..
+    } = parse_search_html(&html).unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].app_id.as_str(), "com.example.hero");
     assert_eq!(items[0].title, "Example Hero App");
@@ -102,7 +161,11 @@ fn hero_falls_back_to_details_url_and_deduplicates_cards() {
 #[test]
 fn empty_ds4_no_results_returns_empty_without_falling_back_to_ds1() {
     let html = crate::test_support::fixtures::current_empty_search_with_nav_ds1_html();
-    let (items, token) = parse_initial_search(&html).unwrap();
+    let SearchPage {
+        items,
+        next_page_token: token,
+        ..
+    } = parse_search_html(&html).unwrap();
     assert_eq!(items, Vec::new());
     assert!(token.is_none());
 }
@@ -110,7 +173,7 @@ fn empty_ds4_no_results_returns_empty_without_falling_back_to_ds1() {
 #[test]
 fn unrecognized_ds4_without_legacy_ds1_is_unexpected_response() {
     let html = crate::test_support::fixtures::current_unknown_ds4_html();
-    let error = parse_initial_search(&html).unwrap_err();
+    let error = parse_search_html(&html).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
 }
 
@@ -129,8 +192,28 @@ fn notice_above_unparsable_results_is_unexpected_response() {
             serde_json::json!(["Showing results for"]),
         );
         set_path(&mut ds4, &[0, 1, 1, slot], value);
-        let error = parse_initial_search(&html_data("ds:4", &ds4)).unwrap_err();
+        let error = parse_search_html(&html_data("ds:4", &ds4)).unwrap_err();
         assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
+    }
+}
+
+#[test]
+fn a_featured_result_does_not_hide_unreadable_cards() {
+    use crate::test_support::fixtures::{app_root, html_data, set_path};
+
+    let mut hero = serde_json::json!([]);
+    set_path(&mut hero, &[16, 2], app_root());
+    let id = serde_json::json!("com.example.hero");
+    set_path(&mut hero, &[16, 11, 0, 0], id);
+    for (cards, readable) in [
+        (serde_json::json!([]), true),
+        (serde_json::json!([[["moved"]], [["moved"]]]), false),
+    ] {
+        let mut ds4 = serde_json::json!([]);
+        set_path(&mut ds4, &[0, 1, 0, 23], hero.clone());
+        set_path(&mut ds4, &[0, 1, 1, 22, 0], cards);
+        let page = parse_search_html(&html_data("ds:4", &ds4));
+        assert_eq!(page.is_ok(), readable);
     }
 }
 
@@ -152,7 +235,11 @@ fn parses_results_below_search_notice_banner() {
         serde_json::json!("NEXT_PAGE"),
     );
 
-    let (items, token) = parse_initial_search(&html_data("ds:4", &ds4)).unwrap();
+    let SearchPage {
+        items,
+        next_page_token: token,
+        ..
+    } = parse_search_html(&html_data("ds:4", &ds4)).unwrap();
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].app_id.as_str(), "com.example.corrected");
     assert_eq!(token.unwrap().expose(), "NEXT_PAGE");
@@ -164,6 +251,6 @@ fn empty_ds4_sections_is_unexpected_response() {
 
     let mut ds4 = serde_json::json!([]);
     set_path(&mut ds4, &[0, 1], serde_json::json!([]));
-    let error = parse_initial_search(&html_data("ds:4", &ds4)).unwrap_err();
+    let error = parse_search_html(&html_data("ds:4", &ds4)).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
 }

@@ -118,40 +118,6 @@ pub(crate) fn app_html() -> String {
     app_html_from_root(app_root())
 }
 
-pub(crate) fn search_item(app_id: Option<&str>, title: &str) -> Value {
-    let mut item = json!([]);
-    set_path(
-        &mut item,
-        &[1, 1, 0, 3, 2],
-        json!("https://example.invalid/icon.png"),
-    );
-    set_path(&mut item, &[2], json!(title));
-    set_path(&mut item, &[4, 0, 0, 0], json!("Example Developer"));
-    set_path(
-        &mut item,
-        &[4, 0, 0, 1, 4, 2],
-        json!("https://play.google.com/store/apps/dev?id=EXAMPLE_DEV"),
-    );
-    set_path(&mut item, &[4, 1, 1, 1, 1], json!("Example summary"));
-    set_path(&mut item, &[6, 0, 2, 1, 0], json!("4.5"));
-    set_path(&mut item, &[6, 0, 2, 1, 1], json!(4.5));
-    set_path(&mut item, &[7, 0, 3, 2, 1, 0, 0], json!(0));
-    set_path(&mut item, &[7, 0, 3, 2, 1, 0, 1], json!("USD"));
-    set_path(&mut item, &[7, 0, 3, 2, 1, 0, 2], json!("$0.00"));
-    if let Some(app_id) = app_id {
-        set_path(&mut item, &[12, 0], json!(app_id));
-    }
-    item
-}
-
-pub(crate) fn search_html(items: Vec<Value>, token: Option<&str>) -> String {
-    let mut sections = vec![Value::Array(items)];
-    if let Some(token) = token {
-        sections.push(json!([null, token]));
-    }
-    html_data("ds:1", &json!([["x", [[sections]]]]))
-}
-
 pub(crate) fn current_search_html(token: Option<&str>) -> String {
     current_search_html_in_section(token, 0)
 }
@@ -275,12 +241,44 @@ fn current_search_html_in_section(token: Option<&str>, section: usize) -> String
     html_data("ds:4", &ds4)
 }
 
-pub(crate) fn search_rpc(items: Vec<Value>, token: Option<&str>) -> String {
-    let token_section = token.map_or(Value::Null, |value| json!([null, value]));
+/// A result card the way sections list it.
+pub(crate) fn search_card(app_id: &str, title: &str) -> Value {
+    json!([current_search_card(app_id, title, "Example description")])
+}
+
+fn search_section(cards: Vec<Value>, token: Option<&str>) -> Value {
+    let mut section = json!([]);
+    set_path(&mut section, &[22, 0], Value::Array(cards));
+    if let Some(token) = token {
+        set_path(&mut section, &[22, 1, 3, 1], json!(token));
+    }
+    section
+}
+
+/// The answer of the search call.
+pub(crate) fn search_rpc(cards: Vec<Value>, token: Option<&str>) -> String {
     rpc(
-        "qnKhOb",
-        json!([[[items, null, null, null, null, null, null, token_section]]]),
+        "lGYRle",
+        json!([[null, [search_section(cards, token)]], ["TRACKING"]]),
     )
+}
+
+/// The answer of the search call for a term without results.
+pub(crate) fn empty_search_rpc() -> String {
+    rpc(
+        "lGYRle",
+        json!([[null, null, null, [], false, ["TRACKING"]], ["TRACKING"]]),
+    )
+}
+
+/// The answer of a search continuation call.
+pub(crate) fn search_page_rpc(cards: Vec<Value>, token: Option<&str>) -> String {
+    rpc("qnKhOb", json!([search_section(cards, token)]))
+}
+
+/// A call that the storefront rejected with a status code.
+pub(crate) fn rejected_rpc(id: &str, code: u32) -> String {
+    json!([["wrb.fr", id, null, null, null, [code], "generic"]]).to_string()
 }
 
 pub(crate) fn list_rpc() -> String {

@@ -384,13 +384,15 @@ pub struct AppOverview {
     pub is_free: Option<bool>,
     /// Localized short summary, when present.
     ///
-    /// Google omits it from collection cards and regular search cards.
+    /// Google omits it from collection and search results, except from the
+    /// featured result of the search page that serves as a fallback.
     pub summary: Option<String>,
     /// Plain-text full description, when present.
     ///
     /// Application details hold Google's translation when the developer has no
     /// text in the requested language. Collection and search results hold the
-    /// text of the developer, which may be in another language.
+    /// text of the developer, which may be in another language; only the featured
+    /// result of the fallback search page is like the details.
     pub description: Option<String>,
     /// Description markup returned by Google Play, when present.
     pub description_html: Option<String>,

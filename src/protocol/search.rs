@@ -1,39 +1,84 @@
 use std::collections::HashSet;
 
+use serde_json::Value;
+
 use crate::{
-    AppId, AppOverview, Error, PageToken, Result, parser,
-    protocol::common::{card_overview, hero_overview, search_overview},
+    AppId, AppOverview, Error, Page, PageToken, Result, parser,
+    protocol::common::{card_overviews, hero_overview, lacks_sections},
 };
 
-pub(crate) fn parse_initial_search(html: &str) -> Result<(Vec<AppOverview>, Option<PageToken>)> {
-    let data = parser::parse_html_data(html)?;
-    if let Some(ds4) = data.get("ds:4")
-        && let Some(parsed) = parse_current_search(ds4)
-    {
-        return Ok(parsed);
+pub(crate) type SearchPage = Page<AppOverview>;
+
+/// Parses the answer of the search call.
+pub(crate) fn parse_search(input: &str) -> Result<SearchPage> {
+    let data = parser::parse_rpc_response(input, "lGYRle", "search")?;
+    if lacks_sections(&data) {
+        return Ok(SearchPage {
+            items: Vec::new(),
+            next_page_token: None,
+        });
     }
-    let ds1 = data
-        .get("ds:1")
-        .ok_or_else(|| Error::unexpected("search", "missing recognized search-result payload"))?;
-    let sections = parser::at(ds1, &[0, 1, 0, 0])
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| Error::unexpected("search", "invalid search section root"))?;
-    let items = sections
-        .first()
-        .and_then(serde_json::Value::as_array)
-        .map_or(&[] as &[serde_json::Value], Vec::as_slice);
-    let results = extract(items, "search");
-    let token = sections
-        .iter()
-        .find_map(|section| parser::text(section, &[1]))
-        .and_then(|value| PageToken::new(value).ok());
-    Ok((results, token))
+    parse_sections(&data)
+        .ok_or_else(|| Error::unexpected("search", "missing recognized search-result sections"))
 }
 
-fn parse_current_search(root: &serde_json::Value) -> Option<(Vec<AppOverview>, Option<PageToken>)> {
-    let sections = parser::at(root, &[0, 1]).and_then(serde_json::Value::as_array)?;
-    let mut results = Vec::new();
-    let mut seen = HashSet::<AppId>::new();
+/// Parses the search page of the website, which embeds the same answer.
+pub(crate) fn parse_search_html(html: &str) -> Result<SearchPage> {
+    parser::parse_html_data(html)?
+        .get("ds:4")
+        .and_then(parse_sections)
+        .ok_or_else(|| Error::unexpected("search", "missing recognized search-result payload"))
+}
+
+/// Parses a continuation page.
+pub(crate) fn parse_search_page(input: &str) -> Result<SearchPage> {
+    let data = parser::parse_rpc_response(input, "qnKhOb", "search")?;
+    let mut results = Results::default();
+    let section = parser::at(&data, &[0]).unwrap_or(&Value::Null);
+    if !results.add_cards(section) {
+        return Err(Error::unexpected("search", "invalid continuation items"));
+    }
+    Ok(SearchPage {
+        next_page_token: section_token(section),
+        items: results.items,
+    })
+}
+
+#[derive(Default)]
+struct Results {
+    items: Vec<AppOverview>,
+    seen: HashSet<AppId>,
+}
+
+impl Results {
+    fn add(&mut self, app: AppOverview) {
+        if self.seen.insert(app.app_id.clone()) {
+            self.items.push(app);
+        }
+    }
+
+    /// Adds the regular cards of a section and reports whether it has a readable card list.
+    fn add_cards(&mut self, section: &Value) -> bool {
+        let Some(apps) = parser::at(section, &[22, 0])
+            .and_then(Value::as_array)
+            .and_then(|cards| card_overviews(cards, "search"))
+        else {
+            return false;
+        };
+        for app in apps {
+            self.add(app);
+        }
+        true
+    }
+}
+
+fn section_token(section: &Value) -> Option<PageToken> {
+    parser::text(section, &[22, 1, 3, 1]).and_then(|value| PageToken::new(value).ok())
+}
+
+fn parse_sections(root: &Value) -> Option<SearchPage> {
+    let sections = parser::at(root, &[0, 1]).and_then(Value::as_array)?;
+    let mut results = Results::default();
     let mut token = None;
     let mut recognized = false;
     let mut notice = false;
@@ -44,9 +89,7 @@ fn parse_current_search(root: &serde_json::Value) -> Option<(Vec<AppOverview>, O
         if let Some(hero) = parser::at(section, &[23]).filter(|value| !value.is_null()) {
             if let Some(app) = hero_overview(hero) {
                 recognized = true;
-                if seen.insert(app.app_id.clone()) {
-                    results.push(app);
-                }
+                results.add(app);
             } else {
                 unparsed = true;
                 tracing::warn!(
@@ -56,60 +99,25 @@ fn parse_current_search(root: &serde_json::Value) -> Option<(Vec<AppOverview>, O
             }
         }
         // Section 22 holds regular result cards at [22, 0] and an optional
-        // qnKhOb continuation token at [22, 1, 3, 1]. ds:4[1][0] is an
-        // impression-tracking value, not a search continuation token.
-        if let Some(cards) = parser::at(section, &[22, 0]).and_then(serde_json::Value::as_array) {
+        // qnKhOb continuation token at [22, 1, 3, 1]. The value at [1][0] of the
+        // whole payload tracks impressions and is not a continuation token.
+        if results.add_cards(section) {
             recognized = true;
-            for card in cards {
-                match card_overview(card) {
-                    Some(app) => {
-                        if seen.insert(app.app_id.clone()) {
-                            results.push(app);
-                        }
-                    }
-                    None => {
-                        tracing::warn!(
-                            operation = "search",
-                            "skipping search card without required identity"
-                        );
-                    }
-                }
-            }
-            if token.is_none() {
-                token = parser::text(section, &[22, 1, 3, 1])
-                    .and_then(|value| PageToken::new(value).ok());
-            }
+            token = token.or_else(|| section_token(section));
         } else if parser::at(section, &[22]).is_some_and(|value| !value.is_null()) {
-            unparsed = true;
+            // Without its cards the answer would look like a search with few or
+            // no results.
+            return None;
         }
         // Section 25 is a notice banner ("No results for...", or "Showing results
         // for..." above real results), so alone it does not prove an empty result.
         notice |= parser::at(section, &[25]).is_some_and(|value| !value.is_null());
     }
 
-    (recognized || (notice && !unparsed)).then_some((results, token))
-}
-
-pub(crate) fn parse_search_page(input: &str) -> Result<(Vec<AppOverview>, Option<PageToken>)> {
-    let data = parser::parse_rpc_response(input, "qnKhOb", "search")?;
-    let items = parser::at(&data, &[0, 0, 0])
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| Error::unexpected("search", "invalid continuation items"))?;
-    let token = parser::text(&data, &[0, 0, 7, 1]).and_then(|value| PageToken::new(value).ok());
-    Ok((extract(items, "search continuation"), token))
-}
-
-fn extract(items: &[serde_json::Value], operation: &'static str) -> Vec<AppOverview> {
-    items
-        .iter()
-        .filter_map(|item| {
-            let parsed = search_overview(item);
-            if parsed.is_none() {
-                tracing::warn!(operation, "skipping search item without required identity");
-            }
-            parsed
-        })
-        .collect()
+    (recognized || (notice && !unparsed)).then_some(SearchPage {
+        items: results.items,
+        next_page_token: token,
+    })
 }
 
 #[cfg(test)]

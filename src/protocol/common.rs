@@ -46,33 +46,6 @@ pub(crate) fn money(
     })
 }
 
-pub(crate) fn search_overview(item: &Value) -> Option<AppOverview> {
-    let app_id = parser::text(item, &[12, 0]).and_then(|id| AppId::new(id).ok())?;
-    let title = parser::text(item, &[2])?;
-    let price = money(
-        item,
-        &[7, 0, 3, 2, 1, 0, 0],
-        &[7, 0, 3, 2, 1, 0, 1],
-        &[7, 0, 3, 2, 1, 0, 2],
-    );
-    let is_free = price.as_ref().map(Money::is_free);
-    Some(AppOverview {
-        store_url: store_url(&app_id),
-        app_id,
-        title,
-        icon_url: parser::url(item, &[1, 1, 0, 3, 2]),
-        developer: parser::text(item, &[4, 0, 0, 0]),
-        developer_id: developer_id(parser::text(item, &[4, 0, 0, 1, 4, 2])),
-        score: parser::float(item, &[6, 0, 2, 1, 1]),
-        score_text: parser::text(item, &[6, 0, 2, 1, 0]),
-        price,
-        is_free,
-        summary: parser::plain_text(item, &[4, 1, 1, 1, 1]),
-        description: None,
-        description_html: None,
-    })
-}
-
 pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
     let details = parser::at(hero, &[16, 2])?;
     let raw_id = parser::text(hero, &[16, 11, 0, 0]).or_else(|| {
@@ -105,7 +78,7 @@ pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
     })
 }
 
-pub(crate) fn card_overview(raw: &Value) -> Option<AppOverview> {
+fn card_overview(raw: &Value) -> Option<AppOverview> {
     let item = parser::at(raw, &[0])?;
     let app_id = parser::text(item, &[0, 0]).and_then(|value| AppId::new(value).ok())?;
     let title = parser::text(item, &[3])?;
@@ -117,7 +90,7 @@ pub(crate) fn card_overview(raw: &Value) -> Option<AppOverview> {
         title,
         icon_url: parser::url(item, &[1, 3, 2]),
         developer: parser::text(item, &[14]),
-        // Cards in ds:4 and vyAe2 carry no developer ID or developer URL.
+        // Cards carry no developer ID or developer URL.
         developer_id: None,
         score: parser::float(item, &[4, 1]),
         score_text: parser::text(item, &[4, 0]),
@@ -128,6 +101,31 @@ pub(crate) fn card_overview(raw: &Value) -> Option<AppOverview> {
         description: parser::plain_text(item, &[13, 1]),
         description_html: parser::text(item, &[13, 1]),
     })
+}
+
+/// Reports whether a list answer is empty: it has no sections, but the empty
+/// list that every known empty answer has two places behind them.
+pub(crate) fn lacks_sections(answer: &Value) -> bool {
+    parser::at(answer, &[0, 1]).is_none_or(Value::is_null)
+        && parser::at(answer, &[0, 3]).is_some_and(Value::is_array)
+}
+
+/// Reads a list of cards and skips single unreadable ones.
+///
+/// Returns `None` when the list has cards but none of them is readable: then
+/// Google changed the card format, and an empty result would be wrong.
+pub(crate) fn card_overviews(cards: &[Value], operation: &'static str) -> Option<Vec<AppOverview>> {
+    let apps = cards
+        .iter()
+        .filter_map(|card| {
+            let app = card_overview(card);
+            if app.is_none() {
+                tracing::warn!(operation, "skipping card without required identity");
+            }
+            app
+        })
+        .collect::<Vec<_>>();
+    (cards.is_empty() || !apps.is_empty()).then_some(apps)
 }
 
 #[cfg(test)]

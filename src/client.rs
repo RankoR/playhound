@@ -1,11 +1,12 @@
-use std::{collections::HashSet, num::NonZeroU32, sync::Arc, time::Duration};
+use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
-    AppDetails, AppId, AppOverview, AppRequest, Error, ListQuery, Locale, Page, Proxy, Result,
+    AppDetails, AppOverview, AppRequest, Error, ListQuery, Locale, Page, Proxy, Result,
     RetryPolicy, Review, ReviewQuery, SearchQuery, SuggestionQuery,
     config::ClientConfig,
+    operation::{Operation, SearchOperation},
     protocol,
     request::{validate_app_id, validate_limit, validate_nonempty, validate_review_page_size},
     transport::{DynAsyncTransport, HttpRequest, ReqwestTransport, classify},
@@ -192,6 +193,10 @@ impl Client {
 
     /// Searches applications and follows continuation pages up to the requested limit.
     ///
+    /// Google Play returns at most about 250 results for a term. When it refuses
+    /// the search call, the search page of the website is used instead, which
+    /// may hold fewer results.
+    ///
     /// # Errors
     ///
     /// Returns an error for invalid input, transport failure, a rejected call, or
@@ -201,42 +206,11 @@ impl Client {
         let request = request.into();
         validate_nonempty("search term", &request.term)?;
         validate_limit("search limit", request.limit)?;
-        let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
-        let body = self
-            .execute(protocol::search_request(&request, locale))
-            .await?;
-        let (mut items, mut token) = protocol::parse_initial_search(&body)?;
-        let mut seen_tokens = HashSet::new();
-        let mut seen_ids: HashSet<AppId> = items.iter().map(|app| app.app_id.clone()).collect();
-        while items.len() < request.limit {
-            let Some(next) = token.take() else {
-                break;
-            };
-            if !seen_tokens.insert(next.expose().to_owned()) {
-                tracing::warn!(
-                    operation = "search",
-                    "stopping after repeated continuation token"
-                );
-                break;
-            }
-            let body = self
-                .execute(protocol::search_page_request(next.expose(), locale))
-                .await?;
-            let (page, next_token) = protocol::parse_search_page(&body)?;
-            let mut any_added = false;
-            for app in page {
-                if seen_ids.insert(app.app_id.clone()) {
-                    items.push(app);
-                    any_added = true;
-                }
-            }
-            if !any_added {
-                break;
-            }
-            token = next_token;
-        }
-        items.truncate(request.limit);
-        Ok(items)
+        let locale = request
+            .locale
+            .clone()
+            .unwrap_or_else(|| self.config.locale.clone());
+        self.run(SearchOperation::new(request, locale)).await
     }
 
     /// Fetches a Google Play application collection.
@@ -281,6 +255,14 @@ impl Client {
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
         let wire = protocol::suggestion_request(&request, locale);
         protocol::parse_suggestions(&self.execute(wire).await?)
+    }
+
+    async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {
+        while let Some(request) = operation.next_request() {
+            let outcome = self.execute(request).await;
+            operation.accept(outcome)?;
+        }
+        Ok(operation.finish())
     }
 
     async fn execute(&self, request: HttpRequest) -> Result<String> {

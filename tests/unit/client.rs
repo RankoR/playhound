@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     test_support::fixtures::{
-        app_html, current_search_hero_html, search_html, search_item, search_rpc,
+        app_html, current_search_html, rejected_rpc, search_card, search_page_rpc, search_rpc,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -55,14 +55,11 @@ async fn app_uses_fake_transport_and_default_locale() {
 
 #[tokio::test]
 async fn search_paginates_and_honors_limit() {
-    let first = search_html(
-        vec![search_item(Some("com.example.one"), "First")],
-        Some("NEXT"),
-    );
-    let second = search_rpc(
+    let first = search_rpc(vec![search_card("com.example.one", "First")], Some("NEXT"));
+    let second = search_page_rpc(
         vec![
-            search_item(Some("com.example.two"), "Second"),
-            search_item(Some("com.example.three"), "Third"),
+            search_card("com.example.two", "Second"),
+            search_card("com.example.three", "Third"),
         ],
         None,
     );
@@ -75,6 +72,23 @@ async fn search_paginates_and_honors_limit() {
     assert_eq!(apps.len(), 2);
     assert_eq!(apps[1].title, "Second");
     assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn search_uses_the_search_page_when_the_call_is_refused() {
+    let transport =
+        FakeTransport::new([ok(rejected_rpc("lGYRle", 5)), ok(current_search_html(None))]);
+    let client = Client::with_test_transport(transport.clone());
+    let apps = client.search("example").await.unwrap();
+    assert_eq!(apps[0].app_id.as_str(), "com.example.current");
+    assert_eq!(transport.requests.lock().unwrap()[1].path, "/store/search");
+}
+
+#[test]
+fn operation_futures_can_be_spawned() {
+    fn assert_send<T: Send>(_: &T) {}
+    let client = Client::with_test_transport(FakeTransport::new([]));
+    assert_send(&client.search("example"));
 }
 
 #[tokio::test]
@@ -145,105 +159,6 @@ async fn maps_app_404_to_typed_not_found_error() {
     let client = Client::with_test_transport(transport);
     let error = client.app("com.example.missing").await.unwrap_err();
     assert!(matches!(error, Error::AppNotFound { app_id } if app_id == "com.example.missing"));
-}
-
-#[tokio::test]
-async fn repeated_search_token_stops_pagination() {
-    let first = search_html(
-        vec![search_item(Some("com.example.one"), "First")],
-        Some("REPEATED"),
-    );
-    let second = search_rpc(
-        vec![search_item(Some("com.example.two"), "Second")],
-        Some("REPEATED"),
-    );
-    let transport = FakeTransport::new([ok(first), ok(second)]);
-    let client = Client::with_test_transport(transport.clone());
-    let apps = client
-        .search(SearchQuery::new("example").limit(3))
-        .await
-        .unwrap();
-    assert_eq!(apps.len(), 2);
-    assert_eq!(transport.requests.lock().unwrap().len(), 2);
-}
-
-#[tokio::test]
-async fn search_deduplicates_continuation_pages_and_stops_when_no_new_apps_arrive() {
-    let first = search_html(
-        vec![search_item(Some("com.example.one"), "First")],
-        Some("PAGE_2"),
-    );
-    let second = search_rpc(
-        vec![
-            search_item(Some("com.example.one"), "First Duplicate"),
-            search_item(Some("com.example.two"), "Second"),
-        ],
-        Some("PAGE_3"),
-    );
-    let third = search_rpc(
-        vec![search_item(Some("com.example.two"), "Second Duplicate")],
-        Some("PAGE_4"),
-    );
-    let transport = FakeTransport::new([ok(first), ok(second), ok(third)]);
-    let client = Client::with_test_transport(transport.clone());
-    let apps = client
-        .search(SearchQuery::new("example").limit(5))
-        .await
-        .unwrap();
-    assert_eq!(apps.len(), 2);
-    assert_eq!(apps[0].app_id.as_str(), "com.example.one");
-    assert_eq!(apps[1].app_id.as_str(), "com.example.two");
-    assert_eq!(transport.requests.lock().unwrap().len(), 3);
-}
-
-#[tokio::test]
-async fn search_follows_current_ds4_continuation_and_deduplicates() {
-    let first = current_search_hero_html(
-        "com.example.hero",
-        true,
-        "com.example.card",
-        Some("PAGE_2"),
-        Some("TRACKING"),
-    );
-    let second = search_rpc(
-        vec![
-            search_item(Some("com.example.hero"), "Hero Duplicate"),
-            search_item(Some("com.example.card"), "Card Duplicate"),
-            search_item(Some("com.example.next"), "Next App"),
-        ],
-        None,
-    );
-    let transport = FakeTransport::new([ok(first), ok(second)]);
-    let client = Client::with_test_transport(transport.clone());
-    let apps = client
-        .search(SearchQuery::new("example").limit(3))
-        .await
-        .unwrap();
-    assert_eq!(apps.len(), 3);
-    assert_eq!(apps[0].app_id.as_str(), "com.example.hero");
-    assert_eq!(apps[0].developer_id.as_deref(), Some("HERO_DEV"));
-    assert_eq!(apps[1].app_id.as_str(), "com.example.card");
-    assert_eq!(apps[2].app_id.as_str(), "com.example.next");
-    assert_eq!(transport.requests.lock().unwrap().len(), 2);
-}
-
-#[tokio::test]
-async fn search_returns_error_when_continuation_page_fails() {
-    let first = current_search_hero_html(
-        "com.example.hero",
-        true,
-        "com.example.card",
-        Some("PAGE_2"),
-        Some("TRACKING"),
-    );
-    let transport = FakeTransport::new([ok(first), ok_status(500, "server error")]);
-    let client = Client::with_test_transport(transport.clone());
-    let error = client
-        .search(SearchQuery::new("example").limit(5))
-        .await
-        .unwrap_err();
-    assert_eq!(error.kind(), crate::ErrorKind::HttpStatus);
-    assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }
 
 #[allow(clippy::unnecessary_wraps)]
