@@ -17,7 +17,7 @@ fn normalized_live_snapshots_deserialize_into_public_models() {
             .expect("suggestions fixture");
 
     assert_generic_app(&app.overview);
-    assert_ne!(app.screenshot_urls, Vec::new());
+    assert_ne!(app.overview.screenshot_urls, Vec::new());
     for overview in search.iter().chain(&list) {
         assert_generic_app(overview);
     }

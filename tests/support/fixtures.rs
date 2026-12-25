@@ -166,7 +166,32 @@ pub(crate) fn current_search_card(app_id: &str, title: &str, description: &str) 
     set_path(&mut card, &[8, 1, 0, 1], json!("USD"));
     set_path(&mut card, &[13, 1], json!(description));
     set_path(&mut card, &[14], json!("Example Developer"));
+    set_path(
+        &mut card,
+        &[2],
+        json!([
+            image("https://example.invalid/shot-1.png"),
+            image("https://example.invalid/shot-2.png")
+        ]),
+    );
+    set_path(&mut card, &[5], json!("Tools"));
+    set_path(
+        &mut card,
+        &[12, 0, 0, 3, 2],
+        json!("https://example.invalid/video"),
+    );
+    set_path(&mut card, &[15], json!("1,000+"));
+    set_path(
+        &mut card,
+        &[22],
+        image("https://example.invalid/header.png"),
+    );
+    set_path(&mut card, &[24, 0], json!("Everyone"));
     card
+}
+
+pub(crate) fn image(url: &str) -> Value {
+    json!([null, 2, [1080, 1920], [null, null, url]])
 }
 
 pub(crate) fn current_search_hero_html(

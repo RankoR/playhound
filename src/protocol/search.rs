@@ -65,7 +65,14 @@ impl Results {
         else {
             return false;
         };
-        for app in apps {
+        for mut app in apps {
+            // Google appends the header image to the screenshots of a search
+            // card. A developer may also use it as a real screenshot.
+            if app.header_image_url.is_some()
+                && app.screenshot_urls.last() == app.header_image_url.as_ref()
+            {
+                app.screenshot_urls.pop();
+            }
             self.add(app);
         }
         true

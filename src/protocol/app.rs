@@ -1,7 +1,7 @@
 use crate::{
-    AppDetails, AppId, AppOverview, Availability, DescriptionTranslation, Error, Money,
-    RatingHistogram, Result, parser,
-    protocol::common::{description_html, developer_id, money, store_url, storefront_url},
+    AppDetails, AppId, Availability, DescriptionTranslation, Error, RatingHistogram, Result,
+    parser,
+    protocol::common::{record_overview, storefront_url},
 };
 
 /// Parses one answer for each of the applications of a details request.
@@ -40,47 +40,13 @@ pub(crate) fn parse_app_html(html: &str, requested_id: AppId) -> Result<AppDetai
 fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<AppDetails> {
     let root = parser::at(payload, &[1, 2])
         .ok_or_else(|| Error::unexpected("app", "invalid application record"))?;
-    let title = parser::text(root, &[0, 0])
+    let overview = record_overview(root, requested_id)
         .ok_or_else(|| Error::unexpected("app", "application title is missing"))?;
-    let price = money(
-        root,
-        &[57, 0, 0, 0, 0, 1, 0, 0],
-        &[57, 0, 0, 0, 0, 1, 0, 1],
-        &[57, 0, 0, 0, 0, 1, 0, 2],
-    );
-    let is_free = price.as_ref().map(Money::is_free);
-    let description_html = description_html(root);
-    let description = description_html.as_deref().map(parser::html_to_plain_text);
-
-    let overview = AppOverview {
-        store_url: store_url(&requested_id),
-        app_id: requested_id,
-        title,
-        icon_url: parser::url(root, &[95, 0, 3, 2]),
-        developer: parser::text(root, &[68, 0]),
-        developer_id: developer_id(root),
-        score: parser::float(root, &[51, 0, 1]),
-        score_text: parser::text(root, &[51, 0, 0]),
-        price,
-        is_free,
-        summary: parser::plain_text(root, &[73, 0, 1]),
-        description,
-        description_html,
-    };
-
-    let screenshot_urls = parser::at(root, &[78, 0])
-        .and_then(serde_json::Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter_map(|item| parser::url(item, &[3, 2]))
-        .collect();
-
     let availability = availability(root);
 
     Ok(AppDetails {
         overview,
         description_translation: description_translation(root),
-        installs_text: parser::text(root, &[13, 0]),
         min_installs: parser::unsigned(root, &[13, 1]),
         max_installs: parser::unsigned(root, &[13, 2]),
         ratings: parser::unsigned(root, &[51, 2, 1]),
@@ -97,12 +63,7 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         developer_address: parser::nonempty_text(root, &[69, 2, 0])
             .or_else(|| parser::nonempty_text(root, &[69, 4, 2, 0])),
         privacy_policy: parser::url(root, &[99, 0, 5, 2]),
-        genre: parser::text(root, &[79, 0, 0, 0]),
         genre_id: parser::text(root, &[79, 0, 0, 2]),
-        header_image_url: parser::url(root, &[96, 0, 3, 2]),
-        screenshot_urls,
-        video_url: parser::url(root, &[100, 0, 0, 3, 2]),
-        content_rating: parser::text(root, &[9, 0]),
         released: parser::text(root, &[10, 0]),
         updated: parser::timestamp(root, &[145, 0, 1, 0]),
         version: parser::text(root, &[140, 0, 0, 0]),

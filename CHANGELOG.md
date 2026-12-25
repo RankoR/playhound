@@ -63,6 +63,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Application details use the storefront details call, a few kilobytes instead
   of a page of about 200, and fall back to the details page of the website when
   Google refuses the call.
+- **Breaking:** `genre`, `installs_text`, `content_rating`, `header_image_url`,
+  `screenshot_urls`, and `video_url` move from `AppDetails` to `AppOverview`, so
+  search and collection results carry them too. The JSON form of `AppDetails`
+  keeps the same keys.
 
 ## [0.2.0] - 2026-12-25
 
