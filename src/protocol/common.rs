@@ -67,12 +67,9 @@ pub(crate) fn search_overview(item: &Value) -> Option<AppOverview> {
 
 pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
     let details = parser::at(hero, &[16, 2])?;
-    let raw_id = parser::at(hero, &[16, 3])
-        .and_then(|map| map.get("12"))
-        .and_then(|value| parser::text(value, &[0, 0]))
-        .or_else(|| {
-            parser::text(hero, &[17, 0, 0, 4, 2]).and_then(|raw| query_param(&raw, "id"))
-        })?;
+    let raw_id = parser::text(hero, &[16, 11, 0, 0]).or_else(|| {
+        parser::text(hero, &[17, 0, 0, 4, 2]).and_then(|raw| query_param(&raw, "id"))
+    })?;
     let app_id = AppId::new(raw_id).ok()?;
     let title = parser::text(details, &[0, 0])?;
     let price = money(

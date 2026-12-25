@@ -12,15 +12,20 @@ fn parses_list_fixture() {
 
 #[test]
 fn empty_chart_returns_empty_vec() {
-    let inner = serde_json::json!([[null, null, null, [], false, ["TOKEN"]]]);
-    let apps = parse_list(&crate::test_support::fixtures::rpc("vyAe2", inner)).unwrap();
-    assert_eq!(apps, Vec::new());
+    for inner in [
+        serde_json::json!([[null, null, null, [], false, ["TOKEN"]]]),
+        serde_json::json!([[{"4": [], "5": false, "6": ["TOKEN"]}]]),
+    ] {
+        let apps = parse_list(&crate::test_support::fixtures::rpc("vyAe2", inner)).unwrap();
+        assert_eq!(apps, Vec::new());
+    }
 }
 
 #[test]
 fn invalid_list_root_is_unexpected_response() {
     for inner in [
         serde_json::json!([]),
+        serde_json::json!([[]]),
         serde_json::json!([[null, [[["unknown"]]]]]),
     ] {
         let error = parse_list(&crate::test_support::fixtures::rpc("vyAe2", inner)).unwrap_err();

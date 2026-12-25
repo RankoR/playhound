@@ -63,3 +63,26 @@ fn html_to_plain_text_decodes_entities_and_preserves_breaks() {
     );
     assert_eq!(html_to_plain_text("Plain text"), "Plain text");
 }
+
+#[test]
+fn field_lookup_accepts_fields_folded_into_a_trailing_object() {
+    let message = serde_json::json!([["title"], null, {"2": ["second"], "146": [["updated"]]}]);
+    assert_eq!(text(&message, &[0, 0]).as_deref(), Some("title"));
+    assert_eq!(text(&message, &[1, 0]).as_deref(), Some("second"));
+    assert_eq!(text(&message, &[145, 0, 0]).as_deref(), Some("updated"));
+    // The object itself is not a field, even though it occupies index 2.
+    assert_eq!(at(&message, &[2]), None);
+    assert_eq!(at(&message, &[99]), None);
+
+    let nested = serde_json::json!([[{"3": [{"1": "deep"}]}]]);
+    assert_eq!(text(&nested, &[0, 2, 0]).as_deref(), Some("deep"));
+}
+
+#[test]
+fn field_lookup_prefers_positional_values_and_keeps_explicit_nulls() {
+    let message = serde_json::json!(["positional", null, {"1": "folded"}]);
+    assert_eq!(text(&message, &[0]).as_deref(), Some("positional"));
+    assert_eq!(at(&message, &[1]), Some(&Value::Null));
+    assert_eq!(at(&serde_json::json!([]), &[0]), None);
+    assert_eq!(at(&serde_json::json!({"1": "root"}), &[0]), None);
+}

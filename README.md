@@ -611,10 +611,11 @@ metadata:
 - version and recent changes;
 - additional comments.
 
-Optional fields are `None` when Google omits them. `available` and
-`offers_in_app_purchases` report `Some(false)` when a listing explicitly
-indicates unavailability or no in-app purchases. An empty vector represents an
-available collection with no elements.
+Optional fields are `None` when Google omits them. `available` is `Some(false)`
+when a listing explicitly indicates unavailability. Google leaves the
+in-app-purchase field out when a listing declares none, so
+`offers_in_app_purchases` is `Some(false)` in that case. An empty vector
+represents an available collection with no elements.
 
 ### `Money`
 
