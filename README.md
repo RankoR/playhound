@@ -741,9 +741,10 @@ metadata:
 - permissions, in the groups that Google Play shows. Names and descriptions are
   localized, the `key` of a group is not. Google does not send the names of the
   Android permissions;
+- SHA-1 and SHA-256 fingerprints of the signing certificates;
 - `from_web_page`, which is `true` when Google refused the details call and
   PlayHound read the page of the website instead. That page has no data-safety
-  declaration.
+  declaration and no certificates.
 
 `score`, `histogram`, and `reviews` describe the requested country. `ratings`
 and the install counts are global.

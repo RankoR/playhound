@@ -8,9 +8,11 @@ use crate::{Error, Result};
 
 mod data_safety;
 mod permissions;
+mod signing;
 
 pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
 pub use permissions::PermissionGroup;
+pub use signing::SigningCertificate;
 
 macro_rules! string_enum {
     ($name:ident { $($variant:ident => $value:literal),+ $(,)? }) => {
@@ -556,6 +558,10 @@ pub struct AppDetails {
     /// application needs none, and for the few that Google sends no list for.
     #[serde(default)]
     pub permissions: Vec<PermissionGroup>,
+    /// Certificates that sign the installed application. Always empty when
+    /// [`from_web_page`](Self::from_web_page) is `true`.
+    #[serde(default)]
+    pub signing_certificates: Vec<SigningCertificate>,
     /// Whether the details come from the page of the website.
     ///
     /// PlayHound reads that page when Google refuses the details call. The page

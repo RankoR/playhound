@@ -111,7 +111,16 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[144, 1, 1], json!("Example changes"));
     set_path(&mut root, &[160, 0], data_safety_declaration());
     set_path(&mut root, &[74, 2], permission_groups());
+    set_path(&mut root, &[71, 0], json!([signing_certificate()]));
     root
+}
+
+/// Digests of an invented certificate: 19 zero bytes with `ff`, and 32 times `ab`.
+pub(crate) fn signing_certificate() -> Value {
+    json!([
+        [["AAAAAAAAAAAAAAAAAAAAAAAAAP8"]],
+        [["q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s"]]
+    ])
 }
 
 /// Known groups, the group for other permissions, and permissions without a group.

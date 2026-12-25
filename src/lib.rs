@@ -25,7 +25,7 @@ pub use model::{
     AgeRange, AppCluster, AppDetails, AppId, AppOverview, Availability, Category, Collection,
     Country, DataCategory, DataPurpose, DataSafety, DataType, DeclaredData, DescriptionTranslation,
     Developer, DeveloperReply, Language, Locale, Money, Page, PageToken, PermissionGroup,
-    PriceFilter, RatingHistogram, Review, ReviewSort, Sale,
+    PriceFilter, RatingHistogram, Review, ReviewSort, Sale, SigningCertificate,
 };
 pub use request::{
     AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, ListQuery, ReviewQuery,
