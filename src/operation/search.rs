@@ -29,6 +29,15 @@ impl SearchOperation {
             stage: Stage::Call,
         }
     }
+
+    /// Starts with the search page, as if Google had refused the call.
+    #[cfg(feature = "unstable-live-check")]
+    pub(crate) fn from_page(query: SearchQuery, locale: Locale) -> Self {
+        Self {
+            stage: Stage::HtmlPage,
+            ..Self::new(query, locale)
+        }
+    }
 }
 
 impl Operation for SearchOperation {

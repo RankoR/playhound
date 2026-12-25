@@ -68,8 +68,18 @@ impl ClientBuilder {
     }
 
     /// Limits requests per second with a burst capacity of one.
+    ///
+    /// This and [`request_interval`](Self::request_interval) are the same setting.
     pub fn requests_per_second(mut self, rate: NonZeroU32) -> Self {
-        self.config.requests_per_second = Some(rate);
+        self.config.set_requests_per_second(rate);
+        self
+    }
+
+    /// Sets the shortest time between the starts of two requests, for a rate below
+    /// one request per second. It also applies to retries and to the pages of one
+    /// operation.
+    pub fn request_interval(mut self, interval: Duration) -> Self {
+        self.config.request_interval = Some(interval);
         self
     }
 
@@ -101,6 +111,7 @@ impl ClientBuilder {
 }
 
 fn validate_config(config: &ClientConfig) -> Result<()> {
+    config.validate_request_interval()?;
     if config.request_timeout.is_zero() {
         return Err(Error::Configuration {
             message: "request timeout must be nonzero".into(),
@@ -156,11 +167,9 @@ impl Client {
     }
 
     fn from_parts(config: ClientConfig, transport: DynAsyncTransport) -> Self {
-        let rate_limiter = config.requests_per_second.map(|rate| {
-            Arc::new(RateLimiter::direct(
-                Quota::per_second(rate).allow_burst(NonZeroU32::MIN),
-            ))
-        });
+        let quota = config.request_interval.and_then(Quota::with_period);
+        let rate_limiter =
+            quota.map(|quota| Arc::new(RateLimiter::direct(quota.allow_burst(NonZeroU32::MIN))));
         Self {
             config: Arc::new(config),
             transport,
@@ -567,6 +576,39 @@ impl Client {
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
         let wire = protocol::stories_request(&app_id, locale);
         protocol::parse_stories(&self.execute(wire).await?)
+    }
+
+    /// Reads the details page of the website, which [`app`](Self::app) uses only
+    /// when Google refuses the details call.
+    #[cfg(feature = "unstable-live-check")]
+    #[doc(hidden)]
+    pub async fn app_from_page(&self, request: impl Into<AppRequest>) -> Result<AppDetails> {
+        let request = request.into();
+        let app_id = validate_app_id(&request.app_id)?;
+        let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
+        let mut apps = self
+            .run(AppsOperation::from_pages(vec![app_id], locale))
+            .await?;
+        apps.pop()
+            .ok_or_else(|| Error::unexpected("app", "operation returned no result"))?
+    }
+
+    /// Reads the search page of the website, which [`search`](Self::search) uses
+    /// only when Google refuses the search call.
+    #[cfg(feature = "unstable-live-check")]
+    #[doc(hidden)]
+    pub async fn search_from_page(
+        &self,
+        request: impl Into<SearchQuery>,
+    ) -> Result<Vec<AppOverview>> {
+        let request = request.into();
+        validate_nonempty("search term", &request.term)?;
+        validate_limit("search limit", request.limit)?;
+        let locale = request
+            .locale
+            .clone()
+            .unwrap_or_else(|| self.config.locale.clone());
+        self.run(SearchOperation::from_page(request, locale)).await
     }
 
     async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

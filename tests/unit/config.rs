@@ -28,3 +28,13 @@ fn retries_are_off_by_default_and_configurable() {
     assert_eq!(policy.max_retries, 3);
     assert!(!policy.honor_retry_after);
 }
+
+#[test]
+fn a_request_rate_is_an_interval() {
+    let mut config = ClientConfig::default();
+    assert_eq!(config.request_interval, None);
+    config.set_requests_per_second(std::num::NonZeroU32::new(4).unwrap());
+    assert_eq!(config.request_interval, Some(Duration::from_millis(250)));
+    config.set_requests_per_second(std::num::NonZeroU32::MAX);
+    assert_eq!(config.request_interval, Some(Duration::from_nanos(1)));
+}

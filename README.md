@@ -886,8 +886,9 @@ Default configuration:
 | Retries | Disabled |
 | TLS certificate verification | Enabled |
 
-Timeouts and the maximum response size must be nonzero. A retry policy's maximum
-delay must not be shorter than its base delay.
+Timeouts, the maximum response size, and a request interval must be nonzero, and
+the interval is at most a year. A retry policy's maximum delay must not be shorter
+than its base delay.
 
 `danger_accept_invalid_certs(true)` disables server-certificate validation.
 It is intentionally named as a dangerous operation and should be limited to
@@ -997,6 +998,10 @@ let client = playhound::Client::builder()
     .build()?;
 # Ok::<(), playhound::Error>(())
 ```
+
+For less than one request per second, set the time between two requests with
+`.request_interval(Duration::from_secs(10))`. Both methods change the same
+setting, and it also applies to retries and to the pages of one operation.
 
 Rate limiting is per client instance. Clones of a client share its configuration
 and limiter.
@@ -1622,7 +1627,7 @@ response-shape changes.
 
 - Cache data when practical.
 - Avoid unnecessary concurrency.
-- Configure `requests_per_second` for batch jobs.
+- Configure `requests_per_second` or `request_interval` for batch jobs.
 - Keep retries bounded.
 - Respect rate-limit responses.
 - Do not retry parsing or invalid-input failures blindly.

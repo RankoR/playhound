@@ -66,8 +66,17 @@ impl ClientBuilder {
         self
     }
     /// Limits requests per second with a burst capacity of one.
+    ///
+    /// This and [`request_interval`](Self::request_interval) are the same setting.
     pub fn requests_per_second(mut self, rate: NonZeroU32) -> Self {
-        self.config.requests_per_second = Some(rate);
+        self.config.set_requests_per_second(rate);
+        self
+    }
+    /// Sets the shortest time between the starts of two requests, for a rate below
+    /// one request per second. It also applies to retries and to the pages of one
+    /// operation.
+    pub fn request_interval(mut self, interval: Duration) -> Self {
+        self.config.request_interval = Some(interval);
         self
     }
     /// Sets the retry policy. Retries are disabled by default.
@@ -88,6 +97,7 @@ impl ClientBuilder {
     ///
     /// Returns an error when client or HTTP transport configuration is invalid.
     pub fn build(self) -> Result<Client> {
+        self.config.validate_request_interval()?;
         if self.config.request_timeout.is_zero()
             || self.config.connect_timeout.is_zero()
             || self.config.max_response_bytes == 0
@@ -102,10 +112,7 @@ impl ClientBuilder {
             });
         }
         let transport = Transport::new(&self.config)?;
-        let spacing = self
-            .config
-            .requests_per_second
-            .map(|rate| Duration::from_secs_f64(1.0 / f64::from(rate.get())));
+        let spacing = self.config.request_interval;
         Ok(Client {
             config: Arc::new(self.config),
             transport: Arc::new(transport),

@@ -128,6 +128,7 @@ All notable changes are documented here. This project follows Semantic Versionin
 - The command line ends normally when the reader of its output stops early, as in
   `playhound sitemap-index | head`. It panicked with exit status 101. A failed
   command keeps its exit status when nobody reads its error message.
+- Add `ClientBuilder::request_interval` for less than one request per second.
 
 ## [0.2.0] - 2026-12-25
 

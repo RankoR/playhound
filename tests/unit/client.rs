@@ -37,6 +37,49 @@ fn builder_rejects_invalid_limits_before_creating_a_transport() {
     );
 }
 
+#[tokio::test]
+async fn request_interval_also_separates_the_pages_of_one_operation() {
+    let transport = FakeTransport::new([
+        ok(search_rpc(
+            vec![search_card("com.example.one", "First")],
+            Some("NEXT"),
+        )),
+        ok(search_page_rpc(
+            vec![search_card("com.example.two", "Second")],
+            None,
+        )),
+    ]);
+    let interval = Duration::from_millis(60);
+    let config = ClientConfig {
+        request_interval: Some(interval),
+        ..ClientConfig::default()
+    };
+    let client = Client::with_test_config(config, transport);
+    let start = std::time::Instant::now();
+    let apps = client.search("example").await.unwrap();
+    assert_eq!(apps.len(), 2);
+    assert!(start.elapsed() >= interval);
+}
+
+#[cfg(feature = "unstable-live-check")]
+#[tokio::test]
+async fn the_pages_of_the_website_can_be_read_without_a_refused_call() {
+    use crate::test_support::fixtures::app_html;
+
+    let transport = FakeTransport::new([ok(app_html()), ok(current_search_html(None))]);
+    let client = Client::with_test_transport(transport.clone());
+    let app = client.app_from_page("com.example.app").await.unwrap();
+    assert!(app.from_web_page);
+    let apps = client.search_from_page("example").await.unwrap();
+    assert_ne!(apps, Vec::new());
+    let requests = transport.requests.lock().unwrap();
+    let paths: Vec<_> = requests
+        .iter()
+        .map(|request| request.path.as_str())
+        .collect();
+    assert_eq!(paths, ["/store/apps/details", "/store/search"]);
+}
+
 #[allow(clippy::unnecessary_wraps)]
 fn ok(body: String) -> Result<HttpResponse> {
     Ok(HttpResponse {

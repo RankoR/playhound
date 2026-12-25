@@ -47,6 +47,24 @@ impl AppsOperation {
         }
     }
 
+    /// Reads the page of each application, as if Google had refused the calls.
+    #[cfg(feature = "unstable-live-check")]
+    pub(crate) fn from_pages(app_ids: Vec<AppId>, locale: Locale) -> Self {
+        let batch_end = app_ids.len();
+        let stage = if batch_end == 0 {
+            Stage::Done
+        } else {
+            Stage::HtmlPage {
+                index: 0,
+                batch_end,
+            }
+        };
+        Self {
+            stage,
+            ..Self::new(app_ids, locale)
+        }
+    }
+
     /// Returns the error after which no further request makes sense.
     fn reason_to_stop(&mut self, outcome: &Result<String>) -> Option<Error> {
         match outcome {
