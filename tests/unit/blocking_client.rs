@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use crate::{
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_html, list_rpc, reviews_rpc, search_card, search_page_rpc, search_rpc, suggestions_rpc,
+        app_rpc, list_rpc, reviews_rpc, search_card, search_page_rpc, search_rpc, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -73,7 +73,8 @@ fn blocking_builder_rejects_invalid_limits_before_creating_a_transport() {
 #[test]
 fn blocking_client_exercises_every_operation_without_network() {
     let transport = FakeBlockingTransport::new([
-        app_html(),
+        app_rpc(),
+        app_rpc(),
         search_rpc(
             vec![search_card("com.example.search", "Search Result")],
             None,
@@ -88,6 +89,8 @@ fn blocking_client_exercises_every_operation_without_network() {
         client.app("com.example.app").unwrap().overview.title,
         "Example App"
     );
+    let apps = client.apps(AppsRequest::new(["com.example.app"])).unwrap();
+    assert_eq!(apps[0].as_ref().unwrap().overview.title, "Example App");
     assert_eq!(
         client.search(SearchQuery::new("example")).unwrap()[0]
             .app_id
@@ -103,7 +106,7 @@ fn blocking_client_exercises_every_operation_without_network() {
         Vec::new()
     );
     assert_ne!(client.suggestions("example").unwrap(), Vec::<String>::new());
-    assert_eq!(transport.requests.lock().unwrap().len(), 5);
+    assert_eq!(transport.requests.lock().unwrap().len(), 6);
 }
 
 #[test]

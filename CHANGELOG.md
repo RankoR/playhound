@@ -55,6 +55,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 - A search or collection answer in which no entry can be read is an
   `UnexpectedResponse` instead of an empty list.
 - Review titles are read. `Review::title` was always `None`.
+- Add `Client::apps` and `playhound apps`, which fetch the details of many
+  applications with 50 of them per HTTP request. A failure in the middle keeps
+  the finished results.
+- `Error` implements `Clone`, and `AppId` converts into `String`, so IDs from
+  search results can go straight into `AppsRequest::new`.
+- Application details use the storefront details call, a few kilobytes instead
+  of a page of about 200, and fall back to the details page of the website when
+  Google refuses the call.
 
 ## [0.2.0] - 2026-12-25
 

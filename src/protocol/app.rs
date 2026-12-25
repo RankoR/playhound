@@ -4,7 +4,23 @@ use crate::{
     protocol::common::{description_html, developer_id, money, store_url, storefront_url},
 };
 
-pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
+/// Parses one answer for each of the applications of a details request.
+pub(crate) fn parse_apps(input: &str, app_ids: &[AppId]) -> Result<Vec<Result<AppDetails>>> {
+    let answers = parser::parse_rpc_batch(input, "Ws7gDc", app_ids.len(), "app")?;
+    Ok(answers
+        .into_iter()
+        .zip(app_ids)
+        .map(|(answer, app_id)| match answer {
+            Err(Error::RpcStatus { code: 5, .. }) => Err(Error::AppNotFound {
+                app_id: app_id.to_string(),
+            }),
+            answer => parse_payload(&answer?, app_id.clone()),
+        })
+        .collect())
+}
+
+/// Parses the details page of the website, which embeds the same answer.
+pub(crate) fn parse_app_html(html: &str, requested_id: AppId) -> Result<AppDetails> {
     let data = parser::parse_html_data(html)?;
     let ds5 = data.get("ds:5").ok_or_else(|| {
         if html.contains("id=\"error-section\"")
@@ -18,8 +34,12 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
             Error::unexpected("app", "missing ds:5 application payload")
         }
     })?;
-    let root =
-        parser::at(ds5, &[1, 2]).ok_or_else(|| Error::unexpected("app", "invalid ds:5 root"))?;
+    parse_payload(ds5, requested_id)
+}
+
+fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<AppDetails> {
+    let root = parser::at(payload, &[1, 2])
+        .ok_or_else(|| Error::unexpected("app", "invalid application record"))?;
     let title = parser::text(root, &[0, 0])
         .ok_or_else(|| Error::unexpected("app", "application title is missing"))?;
     let price = money(

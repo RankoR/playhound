@@ -15,7 +15,40 @@ fn locale_query(locale: &Locale) -> Vec<(String, String)> {
     ]
 }
 
-pub(crate) fn app_request(app_id: &AppId, locale: &Locale) -> HttpRequest {
+/// Numbers of the record fields that [`super::app`] reads. An unknown number
+/// makes the storefront refuse the whole call.
+const APP_FIELDS: [u16; 22] = [
+    1, 10, 11, 13, 14, 19, 20, 52, 58, 69, 70, 73, 74, 79, 80, 96, 97, 100, 101, 141, 145, 146,
+];
+
+pub(crate) fn apps_request(app_ids: &[AppId], locale: &Locale) -> HttpRequest {
+    let options = app_options();
+    // An item is an ID with its type; 7 is an Android application.
+    let calls = app_ids
+        .iter()
+        .map(|app_id| {
+            json!([
+                null,
+                null,
+                [APP_FIELDS],
+                options,
+                null,
+                [[app_id.as_str(), 7]]
+            ])
+        })
+        .collect::<Vec<_>>();
+    rpc_batch_request("Ws7gDc", &calls, locale)
+}
+
+/// Options of a details call. Google Play rejects the whole call when a field needs an option that
+/// is not sent: field 145, the recent changes, needs the option at index 22.
+fn app_options() -> Value {
+    let mut options = vec![Value::Null; 23];
+    options[22] = json!([1]);
+    json!([options])
+}
+
+pub(crate) fn app_html_request(app_id: &AppId, locale: &Locale) -> HttpRequest {
     let mut query = locale_query(locale);
     query.push(("id".into(), app_id.to_string()));
     HttpRequest {
@@ -58,7 +91,7 @@ pub(crate) fn search_request(query: &SearchQuery, locale: &Locale) -> HttpReques
         ],
         [1]
     ]);
-    rpc_request("lGYRle", inner, locale, Vec::new())
+    rpc_request("lGYRle", &inner, locale, Vec::new())
 }
 
 pub(crate) fn search_html_request(query_value: &SearchQuery, locale: &Locale) -> HttpRequest {
@@ -81,7 +114,7 @@ pub(crate) fn search_html_request(query_value: &SearchQuery, locale: &Locale) ->
 
 pub(crate) fn search_page_request(token: &str, locale: &Locale) -> HttpRequest {
     let inner = json!([[null, search_page_spec(), null, token], [1]]);
-    rpc_request("qnKhOb", inner, locale, Vec::new())
+    rpc_request("qnKhOb", &inner, locale, Vec::new())
 }
 
 pub(crate) fn list_request(request: &ListQuery, locale: &Locale) -> HttpRequest {
@@ -93,7 +126,7 @@ pub(crate) fn list_request(request: &ListQuery, locale: &Locale) -> HttpRequest 
     chart.extend(request.age.map(|age| json!(age.wire_value())));
     // 113 is the chart-list component; without it the answer is empty.
     let inner = json!([[null, [[8, [20, request.limit]], null, null, [113]], chart]]);
-    rpc_request("vyAe2", inner, locale, Vec::new())
+    rpc_request("vyAe2", &inner, locale, Vec::new())
 }
 
 pub(crate) fn review_request(
@@ -117,14 +150,14 @@ pub(crate) fn review_request(
         ],
         [app_id.as_str(), 7]
     ]);
-    rpc_request("UsvDTd", inner, locale, Vec::new())
+    rpc_request("UsvDTd", &inner, locale, Vec::new())
 }
 
 pub(crate) fn suggestion_request(request: &SuggestionQuery, locale: &Locale) -> HttpRequest {
     let inner = json!([[null, [request.term], [10], [2], 4]]);
     rpc_request(
         "IJ4APc",
-        inner,
+        &inner,
         locale,
         vec![
             ("bl".into(), "boq_playuiserver_20190903.08_p0".into()),
@@ -139,22 +172,41 @@ pub(crate) fn suggestion_request(request: &SuggestionQuery, locale: &Locale) -> 
 
 fn rpc_request(
     rpc_id: &str,
-    inner: Value,
+    inner: &Value,
     locale: &Locale,
     extra_query: Vec<(String, String)>,
 ) -> HttpRequest {
-    let inner = serde_json::to_string(&inner).expect("value serialization");
-    let outer = json!([[[rpc_id, inner, null, "generic"]]]);
+    let mut request =
+        rpc_envelope_request(rpc_id, vec![rpc_call(rpc_id, inner, "generic")], locale);
+    request.query.extend(extra_query);
+    request
+}
+
+/// Sends several calls of one RPC in one request, each tagged with its position.
+fn rpc_batch_request(rpc_id: &str, calls: &[Value], locale: &Locale) -> HttpRequest {
+    let calls = calls
+        .iter()
+        .enumerate()
+        .map(|(position, inner)| rpc_call(rpc_id, inner, &position.to_string()))
+        .collect();
+    rpc_envelope_request(rpc_id, calls, locale)
+}
+
+fn rpc_call(rpc_id: &str, inner: &Value, tag: &str) -> Value {
+    let inner = serde_json::to_string(inner).expect("value serialization");
+    json!([rpc_id, inner, null, tag])
+}
+
+fn rpc_envelope_request(rpc_id: &str, calls: Vec<Value>, locale: &Locale) -> HttpRequest {
     let mut query = locale_query(locale);
     query.push(("rpcids".into(), rpc_id.into()));
-    query.extend(extra_query);
     HttpRequest {
         method: Method::POST,
         path: RPC_PATH.into(),
         query,
         form: Some(vec![(
             "f.req".into(),
-            serde_json::to_string(&outer).expect("value serialization"),
+            serde_json::to_string(&[calls]).expect("value serialization"),
         )]),
     }
 }

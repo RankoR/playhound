@@ -2,8 +2,8 @@ use std::{num::NonZeroU32, process::ExitCode, time::Duration};
 
 use clap::{Args, Parser, Subcommand};
 use playhound::{
-    AgeRange, Availability, Category, Client, Collection, Error, ErrorKind, ListQuery, Locale,
-    PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSort, SearchQuery,
+    AgeRange, AppsRequest, Availability, Category, Client, Collection, Error, ErrorKind, ListQuery,
+    Locale, PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSort, SearchQuery,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -67,6 +67,11 @@ struct Global {
 enum Command {
     /// Fetch complete metadata for an application.
     App { app_id: String },
+    /// Fetch complete metadata for several applications in few requests.
+    Apps {
+        #[arg(required = true)]
+        app_ids: Vec<String>,
+    },
     /// Search Google Play applications.
     Search {
         query: String,
@@ -160,6 +165,16 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
     match command {
         Command::App { app_id } => {
             output(&client.app(app_id.as_str()).await?, json_output, app_human)
+        }
+        Command::Apps { app_ids } => {
+            let results = client.apps(AppsRequest::new(app_ids)).await?;
+            let lookups = app_ids
+                .iter()
+                .zip(&results)
+                .map(|(app_id, result)| AppLookup::new(app_id, result))
+                .collect::<Vec<_>>();
+            output_slice(&lookups, json_output, lookups_human)?;
+            first_failure(results)
         }
         Command::Search {
             query,
@@ -345,6 +360,54 @@ fn app_human(app: &playhound::AppDetails) {
     }
     if let Some(version) = &app.version {
         println!("Version:   {version}");
+    }
+}
+
+/// One entry of the `apps` output, in the shape of a `check-all` entry.
+#[derive(Serialize)]
+struct AppLookup<'a> {
+    app_id: &'a str,
+    ok: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    value: Option<&'a playhound::AppDetails>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    kind: Option<String>,
+}
+
+impl<'a> AppLookup<'a> {
+    fn new(app_id: &'a str, result: &'a playhound::Result<playhound::AppDetails>) -> Self {
+        let error = result.as_ref().err();
+        Self {
+            app_id,
+            ok: result.is_ok(),
+            value: result.as_ref().ok(),
+            error: error.map(ToString::to_string),
+            kind: error.map(|error| format!("{:?}", error.kind())),
+        }
+    }
+}
+
+/// Returns the first error other than a missing application.
+fn first_failure<T>(results: Vec<playhound::Result<T>>) -> playhound::Result<()> {
+    results
+        .into_iter()
+        .filter_map(Result::err)
+        .find(|error| error.kind() != ErrorKind::NotFound)
+        .map_or(Ok(()), Err)
+}
+
+fn lookups_human(lookups: &[AppLookup<'_>]) {
+    for lookup in lookups {
+        match (lookup.value, &lookup.error) {
+            (Some(app), _) => app_human(app),
+            (None, error) => println!(
+                "{}: {}",
+                lookup.app_id,
+                error.as_deref().unwrap_or("unknown error")
+            ),
+        }
     }
 }
 

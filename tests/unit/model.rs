@@ -14,6 +14,14 @@ fn identifiers_and_locales_are_normalized_and_validated() {
 }
 
 #[test]
+fn application_ids_convert_into_request_input() {
+    let app_id = AppId::new("com.example.app").unwrap();
+    assert_eq!(String::from(&app_id), "com.example.app");
+    let request = crate::AppsRequest::new([&app_id]);
+    assert_eq!(request.app_ids, [String::from(app_id)]);
+}
+
+#[test]
 fn forward_compatible_enums_round_trip_through_serde() {
     let collection = Collection::custom("future_collection").unwrap();
     let encoded = serde_json::to_string(&collection).unwrap();

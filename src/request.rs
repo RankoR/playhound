@@ -32,6 +32,32 @@ impl From<String> for AppRequest {
     }
 }
 
+/// Request for the details of several applications.
+#[must_use = "a request has no effect until passed to a client"]
+#[derive(Clone, Debug)]
+pub struct AppsRequest {
+    pub(crate) app_ids: Vec<String>,
+    pub(crate) locale: Option<Locale>,
+}
+impl AppsRequest {
+    /// Creates a request. Validation occurs before transmission.
+    pub fn new<I>(app_ids: I) -> Self
+    where
+        I: IntoIterator,
+        I::Item: Into<String>,
+    {
+        Self {
+            app_ids: app_ids.into_iter().map(Into::into).collect(),
+            locale: None,
+        }
+    }
+    /// Overrides the client locale.
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = Some(locale);
+        self
+    }
+}
+
 /// Google Play search request.
 #[must_use = "a query has no effect until passed to a client"]
 #[derive(Clone, Debug)]

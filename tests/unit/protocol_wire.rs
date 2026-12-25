@@ -99,3 +99,29 @@ fn search_calls_ask_for_the_complete_result_list_in_the_current_format() {
         )]
     );
 }
+
+#[test]
+fn details_calls_are_tagged_with_their_position() {
+    let app_ids = ["com.example.one", "com.example.two"].map(|id| AppId::new(id).unwrap());
+    let wire = apps_request(&app_ids, &Locale::default());
+    let calls = rpc_calls(&wire);
+    // Google rejects the recent-changes field without the option at index 22.
+    let mut options = vec![Value::Null; 22];
+    options.push(json!([1]));
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[1].0, "Ws7gDc");
+    assert_eq!(
+        calls[1].1,
+        json!([
+            null,
+            null,
+            [APP_FIELDS],
+            [options],
+            null,
+            [["com.example.two", 7]]
+        ])
+    );
+    let envelope: Value = serde_json::from_str(&wire.form.unwrap()[0].1).unwrap();
+    assert_eq!(envelope[0][0][3], "0");
+    assert_eq!(envelope[0][1][3], "1");
+}

@@ -50,6 +50,8 @@ fn extract_ds_key(script: &str) -> Option<String> {
 /// One `wrb.fr` row of a batchexecute response.
 struct RpcRow<'a> {
     rpc_id: &'a str,
+    /// Echo of the tag the request gave to this call.
+    tag: Option<&'a str>,
     body: Option<&'a str>,
     status: Option<u32>,
 }
@@ -71,6 +73,52 @@ pub(crate) fn parse_rpc_response(
         operation,
         format!("no valid {rpc_id} envelope"),
     ))
+}
+
+/// Decodes the payloads of `count` calls of `rpc_id` sent in one request.
+///
+/// The calls carry their position as the tag. Google answers in any order.
+///
+/// # Errors
+///
+/// Returns an error when the response holds no answer to `rpc_id` at all. A
+/// single call without an answer yields an error in its place.
+pub(crate) fn parse_rpc_batch(
+    input: &str,
+    rpc_id: &str,
+    count: usize,
+    operation: &'static str,
+) -> Result<Vec<Result<Value>>> {
+    let mut answers: Vec<Option<Result<Value>>> = (0..count).map(|_| None).collect();
+    let mut answered = false;
+    for envelope in rpc_envelopes(input) {
+        let mut rows = Vec::new();
+        collect_rpc_rows(&envelope, &mut rows);
+        for row in rows.iter().filter(|row| row.rpc_id == rpc_id) {
+            answered = true;
+            let position = row.tag.and_then(|tag| tag.parse::<usize>().ok());
+            if let Some(answer) = position.and_then(|position| answers.get_mut(position)) {
+                answer.get_or_insert_with(|| rpc_payload(row, operation));
+            }
+        }
+    }
+    if !answered {
+        return Err(Error::unexpected(
+            operation,
+            format!("no valid {rpc_id} envelope"),
+        ));
+    }
+    Ok(answers
+        .into_iter()
+        .map(|answer| {
+            answer.unwrap_or_else(|| {
+                Err(Error::unexpected(
+                    operation,
+                    format!("missing answer to one {rpc_id} call"),
+                ))
+            })
+        })
+        .collect())
 }
 
 /// Returns the plain envelope, or every chunk of a length-prefixed response.
@@ -99,6 +147,7 @@ fn collect_rpc_rows<'a>(value: &'a Value, output: &mut Vec<RpcRow<'a>>) {
         {
             output.push(RpcRow {
                 rpc_id,
+                tag: columns.last().and_then(Value::as_str),
                 body: columns.get(2).and_then(Value::as_str),
                 // A failed call has no body and carries `[code, ...]` here.
                 status: columns

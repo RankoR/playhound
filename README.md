@@ -47,6 +47,7 @@ all applicable terms and laws.
 | Operation | Rust API | CLI | Result |
 | --- | --- | --- | --- |
 | Application details | `Client::app` | `playhound app` | `AppDetails` |
+| Details of many applications | `Client::apps` | `playhound apps` | `Vec<Result<AppDetails>>` |
 | Search | `Client::search` | `playhound search` | `Vec<AppOverview>` |
 | Collections | `Client::list` | `playhound list` | `Vec<AppOverview>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
@@ -165,6 +166,34 @@ let app = client.app(request).await?;
 # Ok(())
 # }
 ```
+
+Fetch many applications with `Client::apps`. One HTTP request carries 50 of
+them, and every requested ID gets its own result in the same order:
+
+```rust
+use playhound::{AppsRequest, Client};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let ids = ["com.example.one", "com.example.two"];
+for (id, app) in ids.iter().zip(client.apps(AppsRequest::new(ids)).await?) {
+    match app {
+        Ok(app) => println!("{id}: {}", app.overview.title),
+        Err(error) => println!("{id}: {error}"),
+    }
+}
+# Ok(())
+# }
+```
+
+When Google refuses a details call or its answer cannot be read, PlayHound logs
+a warning and reads the details page of the website instead, one page for each
+such application.
+
+A connection failure, a rate limit, or three requests in a row with an HTTP
+error status end the operation. Finished results stay, and every application
+without an answer gets that error. An answer above the response-size limit
+fails all applications of its request.
 
 ### Search
 
@@ -780,6 +809,19 @@ playhound app --json <APP_ID>
 
 Human output is a compact summary. `--json` emits the complete serialized
 `AppDetails` object.
+
+### Details of many applications
+
+```console
+playhound apps <APP_ID>...
+playhound apps --json <APP_ID>...
+```
+
+JSON output is an array with one object for each ID, in the same order:
+`app_id`, `ok`, and either `value` with the `AppDetails` object or `error` and
+`kind`. The exit status is zero even if some applications are missing.
+Any other failure of an application gives the exit status that
+`playhound app` has for it, after the output.
 
 ### Search
 
