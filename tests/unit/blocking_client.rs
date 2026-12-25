@@ -2,11 +2,13 @@ use super::*;
 use std::collections::VecDeque;
 
 use crate::{
+    Promotion,
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
         app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, home_row,
-        home_rpc, list_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc, search_rpc,
-        similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, suggestions_rpc,
+        home_rpc, list_rpc, promotion_page_rpc, promotion_rpc, reviews_rpc, robots_txt,
+        search_card, search_page_rpc, search_rpc, similar_cluster, similar_rpc, sitemap_index_xml,
+        sitemap_xml, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -162,6 +164,23 @@ fn blocking_search_follows_continuation_pages_and_reports_their_errors() {
         .search(SearchQuery::new("example").limit(5))
         .unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
+}
+
+#[test]
+fn blocking_promotion_follows_continuation_pages() {
+    let transport = FakeBlockingTransport::new([
+        promotion_rpc(vec![search_card("com.example.one", "First")], Some("NEXT")),
+        promotion_page_rpc(vec![search_card("com.example.two", "Second")], None),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let apps = client.promotion(Promotion::TvGames).unwrap();
+    assert_eq!(apps.len(), 2);
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+
+    let request = PromotionQuery::new(Promotion::TvGames).limit(0);
+    let error = client.promotion(request).unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }
 
 #[test]

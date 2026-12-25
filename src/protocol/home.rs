@@ -25,7 +25,7 @@ pub(crate) struct HomePage {
 
 pub(crate) fn parse_home(input: &str, device: DeviceType) -> Result<HomePage> {
     let data = parser::parse_rpc_response(input, home_rpc_id(device), "home")?;
-    let sections = if lacks_sections(&data) {
+    let sections = if lacks_sections(&data, 0) {
         &[]
     } else {
         parser::at(&data, &[0, 1])

@@ -4,13 +4,13 @@ use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
     AppDetails, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer, DeveloperAppsQuery,
-    DeveloperRequest, Error, HomeQuery, HomeRow, ListQuery, Locale, Page, Proxy, Result,
-    RetryPolicy, Review, ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SitemapEntry,
-    SitemapFile, SuggestionQuery,
+    DeveloperRequest, Error, HomeQuery, HomeRow, ListQuery, Locale, Page, PromotionQuery, Proxy,
+    Result, RetryPolicy, Review, ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery,
+    SitemapEntry, SitemapFile, SuggestionQuery,
     config::ClientConfig,
     operation::{
         AppsOperation, ClusterOperation, ClusterSource, HomeOperation, Operation,
-        ReviewHistoryOperation, SearchOperation, SitemapIndexOperation,
+        PromotionOperation, ReviewHistoryOperation, SearchOperation, SitemapIndexOperation,
     },
     protocol,
     request::{
@@ -479,6 +479,29 @@ impl Client {
             .clone()
             .unwrap_or_else(|| self.config.locale.clone());
         self.run(HomeOperation::new(request, locale)).await
+    }
+
+    /// Fetches the applications of a promotion and follows continuation pages up
+    /// to the requested limit.
+    ///
+    /// The list is empty when Google does not know the promotion, has nothing in
+    /// it for the requested country, or fills it with something other than
+    /// applications.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response. If fetching or parsing a continuation
+    /// page fails, the error is returned rather than partial results from
+    /// earlier pages.
+    pub async fn promotion(&self, request: impl Into<PromotionQuery>) -> Result<Vec<AppOverview>> {
+        let request = request.into();
+        validate_limit("promotion limit", request.limit)?;
+        let locale = request
+            .locale
+            .clone()
+            .unwrap_or_else(|| self.config.locale.clone());
+        self.run(PromotionOperation::new(request, locale)).await
     }
 
     async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

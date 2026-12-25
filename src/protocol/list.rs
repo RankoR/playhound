@@ -5,7 +5,7 @@ use crate::{
 
 pub(crate) fn parse_list(input: &str) -> Result<Vec<AppOverview>> {
     let data = parser::parse_rpc_response(input, "vyAe2", "list")?;
-    if lacks_sections(&data) {
+    if lacks_sections(&data, 0) {
         return Ok(Vec::new());
     }
     parser::at(&data, &[0, 1, 0, 28, 0])

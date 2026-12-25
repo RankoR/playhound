@@ -4,8 +4,8 @@ use clap::{Args, Parser, Subcommand};
 use playhound::{
     AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection,
     DeveloperAppsQuery, DeviceType, Error, ErrorKind, HomeQuery, HomeRow, ListQuery, Locale,
-    PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSentiment, ReviewSort, SearchQuery,
-    SimilarQuery, SitemapEntry, SitemapFile,
+    PriceFilter, Promotion, PromotionQuery, Proxy, RetryPolicy, ReviewQuery, ReviewSentiment,
+    ReviewSort, SearchQuery, SimilarQuery, SitemapEntry, SitemapFile,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -156,6 +156,14 @@ enum Command {
         device: DeviceType,
         /// Maximum number of rows.
         #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Fetch a promotion, such as the games in pre-registration.
+    Promotion {
+        /// A name such as pre-registration-games, or an identifier of Google Play.
+        #[arg(value_parser = parse_promotion)]
+        promotion: Promotion,
+        #[arg(long, default_value_t = 50)]
         limit: usize,
     },
     /// Exercise every supported operation and report a summary.
@@ -403,6 +411,13 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             }
             output_slice(&client.home(request).await?, json_output, home_human)
         }
+        Command::Promotion { promotion, limit } => output_slice(
+            &client
+                .promotion(PromotionQuery::new(promotion.clone()).limit(*limit))
+                .await?,
+            json_output,
+            apps_human,
+        ),
         Command::CheckAll {
             app_id,
             query,
@@ -777,6 +792,29 @@ fn parse_device_type(value: &str) -> Result<DeviceType, String> {
         "pc" => Ok(DeviceType::Pc),
         "xr" => Ok(DeviceType::Xr),
         _ => Err("expected phone, tablet, watch, chromebook, tv, car, pc, or xr".into()),
+    }
+}
+
+fn parse_promotion(value: &str) -> Result<Promotion, Error> {
+    match value {
+        "pre-registration-games" => Ok(Promotion::PreRegistrationGames),
+        "early-access-games" => Ok(Promotion::EarlyAccessGames),
+        "tablet-apps" => Ok(Promotion::TabletApps),
+        "chromebook-apps" => Ok(Promotion::ChromebookApps),
+        "watch-apps" => Ok(Promotion::WatchApps),
+        "watch-faces" => Ok(Promotion::WatchFaces),
+        "car-streaming" => Ok(Promotion::CarStreaming),
+        "tv-games" => Ok(Promotion::TvGames),
+        "pc-games" => Ok(Promotion::PcGames),
+        // The library accepts any identifier, but Google answers a mistyped name
+        // with an empty list.
+        id if id.starts_with("promotion_") => id.parse(),
+        _ => Err(Error::InvalidInput {
+            field: "promotion",
+            message:
+                "expected a name such as tv-games or an identifier that starts with promotion_"
+                    .into(),
+        }),
     }
 }
 

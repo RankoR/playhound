@@ -25,11 +25,11 @@ pub use model::{
     AgeRange, AnswerValue, AppCluster, AppDetails, AppId, AppOverview, Availability, Category,
     CategoryInfo, Collection, Country, DataCategory, DataPurpose, DataSafety, DataType,
     DeclaredData, DescriptionTranslation, Developer, DeveloperReply, DeviceType, HomeRow, Language,
-    Locale, Money, Page, PageToken, PcVersion, PermissionGroup, PriceFilter, RatingHistogram,
-    Review, ReviewAnswer, ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate,
-    SitemapEntry, SitemapFile, SitemapKind, SystemRequirement, WearOsSupport,
+    Locale, Money, Page, PageToken, PcVersion, PermissionGroup, PriceFilter, Promotion,
+    RatingHistogram, Review, ReviewAnswer, ReviewSentiment, ReviewSort, ReviewVersion, Sale,
+    SigningCertificate, SitemapEntry, SitemapFile, SitemapKind, SystemRequirement, WearOsSupport,
 };
 pub use request::{
     AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, HomeQuery, ListQuery,
-    ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
+    PromotionQuery, ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
 };

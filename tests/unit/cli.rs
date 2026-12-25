@@ -42,6 +42,7 @@ fn parses_all_cli_subcommands_without_network() {
             "sitemap",
             "https://play.google.com/sitemaps/example.xml.gz",
         ],
+        vec!["playhound", "promotion", "tv-games", "--limit", "5"],
         vec![
             "playhound",
             "check-all",
@@ -63,6 +64,31 @@ fn cluster_names_are_checked() {
         Ok(AppCluster::SameDeveloper)
     );
     assert!(parse_cluster("other").is_err());
+}
+
+#[test]
+fn promotions_have_names_and_accept_identifiers() {
+    for (name, promotion) in [
+        ("pre-registration-games", Promotion::PreRegistrationGames),
+        ("early-access-games", Promotion::EarlyAccessGames),
+        ("tablet-apps", Promotion::TabletApps),
+        ("chromebook-apps", Promotion::ChromebookApps),
+        ("watch-apps", Promotion::WatchApps),
+        ("watch-faces", Promotion::WatchFaces),
+        ("car-streaming", Promotion::CarStreaming),
+        ("tv-games", Promotion::TvGames),
+        ("pc-games", Promotion::PcGames),
+    ] {
+        assert_eq!(parse_promotion(name).unwrap(), promotion);
+        assert_eq!(parse_promotion(promotion.as_str()).unwrap(), promotion);
+    }
+    assert_eq!(
+        parse_promotion("promotion_example").unwrap(),
+        Promotion::Custom("promotion_example".into())
+    );
+    for mistyped in [" ", "tv-game", "TV_GAMES"] {
+        assert!(parse_promotion(mistyped).is_err(), "{mistyped}");
+    }
 }
 
 #[test]

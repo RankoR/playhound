@@ -104,6 +104,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Add `Client::home` and `playhound home`, which read the rows of applications
   on the store home and category pages, also for tablets, watches, televisions,
   cars, and other device types.
+- Add `Client::promotion` and `playhound promotion`, which list the applications
+  of a promotion: games in pre-registration or early access, and picks for
+  tablets, Chromebooks, watches, cars, TVs, and PCs. Other promotions work by
+  their identifier.
 
 ## [0.2.0] - 2026-12-25
 

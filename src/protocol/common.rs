@@ -131,11 +131,12 @@ fn card_overview(item: &Value) -> Option<AppOverview> {
     })
 }
 
-/// Reports whether a list answer is empty: it has no sections, but the empty
-/// list that every known empty answer has two places behind them.
-pub(crate) fn lacks_sections(answer: &Value) -> bool {
-    parser::at(answer, &[0, 1]).is_none_or(Value::is_null)
-        && parser::at(answer, &[0, 3]).is_some_and(Value::is_array)
+/// Reports whether the page at index `page` of an answer is empty: it has no
+/// sections, but the empty list that every known empty answer has two places
+/// behind them.
+pub(crate) fn lacks_sections(answer: &Value, page: usize) -> bool {
+    parser::at(answer, &[page, 1]).is_none_or(Value::is_null)
+        && parser::at(answer, &[page, 3]).is_some_and(Value::is_array)
 }
 
 /// Reads a list of cards and skips single unreadable ones. `card_path` leads
@@ -159,6 +160,16 @@ pub(crate) fn card_overviews(
         })
         .collect::<Vec<_>>();
     (cards.is_empty() || !apps.is_empty()).then_some(apps)
+}
+
+/// Removes the header image that Google appends to the screenshots of some cards.
+///
+/// A developer may also use it as a real screenshot, so only the last one goes.
+pub(crate) fn drop_appended_header(app: &mut AppOverview) {
+    if app.header_image_url.is_some() && app.screenshot_urls.last() == app.header_image_url.as_ref()
+    {
+        app.screenshot_urls.pop();
+    }
 }
 
 fn image_urls(root: &Value, path: &[usize]) -> Vec<Url> {

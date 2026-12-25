@@ -692,3 +692,43 @@ pub(crate) fn html_data(key: &str, value: &Value) -> String {
         serde_json::to_string(value).expect("fixture JSON")
     )
 }
+
+/// A section with an application list in the plain layout, whose cards have no wrapper.
+fn plain_section(cards: Vec<Value>, token: Option<&str>) -> Value {
+    let cards = cards.into_iter().map(|mut card| card[0].take()).collect();
+    let mut section = json!([]);
+    set_path(&mut section, &[21, 0], Value::Array(cards));
+    if let Some(token) = token {
+        set_path(&mut section, &[21, 1, 3, 1], json!(token));
+    }
+    section
+}
+
+/// The first page of a promotion in the plain layout.
+pub(crate) fn promotion_rpc(cards: Vec<Value>, token: Option<&str>) -> String {
+    rpc(
+        "WY8VIe",
+        json!([null, [null, [plain_section(cards, token)]]]),
+    )
+}
+
+/// The first page of a promotion in the layout with screenshots.
+pub(crate) fn screenshot_promotion_rpc(cards: Vec<Value>, token: Option<&str>) -> String {
+    rpc(
+        "WY8VIe",
+        json!([null, [null, [search_section(cards, token)]]]),
+    )
+}
+
+/// The answer for a promotion that Google does not know.
+pub(crate) fn empty_promotion_rpc() -> String {
+    rpc(
+        "WY8VIe",
+        json!([null, [null, null, null, [], false, ["TRACKING"]]]),
+    )
+}
+
+/// A continuation page of a promotion in the plain layout.
+pub(crate) fn promotion_page_rpc(cards: Vec<Value>, token: Option<&str>) -> String {
+    rpc("qnKhOb", json!([plain_section(cards, token)]))
+}

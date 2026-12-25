@@ -17,8 +17,9 @@ pub use permissions::PermissionGroup;
 pub use signing::SigningCertificate;
 
 macro_rules! string_enum {
-    ($name:ident { $($variant:ident => $value:literal),+ $(,)? }) => {
+    ($(#[$meta:meta])* $name:ident { $($variant:ident => $value:literal),+ $(,)? }) => {
         #[doc = concat!("A typed ", stringify!($name), " value accepted by Google Play.")]
+        $(#[$meta])*
         #[derive(Clone, Debug, Eq, Hash, PartialEq)]
         #[non_exhaustive]
         pub enum $name {
@@ -393,7 +394,7 @@ pub enum Availability {
     Unavailable,
 }
 
-/// Summary information returned by search and list operations.
+/// Summary information returned by search, list, and promotion operations.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct AppOverview {
@@ -409,8 +410,8 @@ pub struct AppOverview {
     pub developer: Option<String>,
     /// Numeric Google Play developer identifier, when present.
     ///
-    /// Google omits it from collection and search results, except from the
-    /// featured result of the search page that serves as a fallback.
+    /// Google omits it from all of these results, except from the featured
+    /// result of the search page that serves as a fallback.
     pub developer_id: Option<String>,
     /// Numeric average score in the requested country, when present.
     pub score: Option<f64>,
@@ -425,15 +426,15 @@ pub struct AppOverview {
     pub is_free: Option<bool>,
     /// Localized short summary, when present.
     ///
-    /// Google omits it from collection and search results, except from the
-    /// featured result of the search page that serves as a fallback.
+    /// Google omits it from all of these results, except from the featured
+    /// result of the search page that serves as a fallback.
     pub summary: Option<String>,
     /// Plain-text full description, when present.
     ///
     /// Application details hold Google's translation when the developer has no
-    /// text in the requested language. Collection and search results hold the
-    /// text of the developer, which may be in another language; only the featured
-    /// result of the fallback search page is like the details.
+    /// text in the requested language. Search, list, and promotion results hold
+    /// the text of the developer, which may be in another language; only the
+    /// featured result of the fallback search page is like the details.
     pub description: Option<String>,
     /// Description markup returned by Google Play, when present.
     pub description_html: Option<String>,
@@ -445,7 +446,8 @@ pub struct AppOverview {
     pub content_rating: Option<String>,
     /// Header artwork URL, when present.
     pub header_image_url: Option<Url>,
-    /// Screenshot URLs in listing order, for all device types together.
+    /// Screenshot URLs in listing order, for all device types together. In the
+    /// results of some promotions, Google repeats a few of them at the end.
     #[serde(default)]
     pub screenshot_urls: Vec<Url>,
     /// Promotional video URL, when present.
@@ -970,6 +972,28 @@ pub struct HomeRow {
     /// Store page with the full list. `None` when the row has no such page.
     pub more_url: Option<Url>,
 }
+
+string_enum!(
+    ///
+    /// A promotion is a list of applications that Google puts together for the
+    /// storefront. The top charts are a [`Collection`].
+    ///
+    /// Google does not document the identifiers and can drop or rename them at
+    /// any time; such a promotion is then an empty list. More of them appear in
+    /// links of the form `https://play.google.com/store/apps/collection/<ID>`
+    /// on the website and work as a custom value.
+    Promotion {
+        PreRegistrationGames => "promotion_3000000d51_pre_registration_games",
+        EarlyAccessGames => "promotion_30029b2_earlyaccessgames",
+        TabletApps => "promotion_beto_tablet_featured_apps",
+        ChromebookApps => "promotion_apps_all_chrome_catchall_cluster_09022022",
+        WatchApps => "promotion_300309f_wearos_essentials",
+        WatchFaces => "promotion_apps_home_wear_category_page_new_and_trending_watch_faces",
+        CarStreaming => "promotion_android_auto_embedded_streaming",
+        TvGames => "promotion_300177e_ATV_smerch_games",
+        PcGames => "promotion_battlestar_featured_games",
+    }
+);
 
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
