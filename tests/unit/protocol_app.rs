@@ -156,6 +156,25 @@ fn parses_current_and_legacy_in_app_purchase_variants() {
 }
 
 #[test]
+fn marks_details_that_come_from_the_web_page() {
+    use crate::test_support::fixtures::{app_html, app_root, apps_rpc};
+
+    let app_id = AppId::new("com.example.app").unwrap();
+    let page = parse_app_html(&app_html(), app_id.clone()).unwrap();
+    assert!(page.from_web_page);
+    let answers = parse_apps(&apps_rpc([(0, Ok(app_root()))]), &[app_id]).unwrap();
+    let app = answers.into_iter().next().unwrap().unwrap();
+    assert!(!app.from_web_page);
+    let older = serde_json::to_value(&app).unwrap();
+    let mut older = older.as_object().unwrap().clone();
+    older.remove("from_web_page");
+    assert_eq!(
+        serde_json::from_value::<AppDetails>(older.into()).unwrap(),
+        app
+    );
+}
+
+#[test]
 fn reads_the_ads_declaration() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
 
@@ -400,7 +419,10 @@ fn call_answers_and_the_details_page_yield_the_same_details() {
     use crate::test_support::fixtures::{app_html, app_root, apps_rpc};
 
     let app_id = AppId::new("com.example.app").unwrap();
-    let from_page = parse_app_html(&app_html(), app_id.clone()).unwrap();
+    let from_page = AppDetails {
+        from_web_page: false,
+        ..parse_app_html(&app_html(), app_id.clone()).unwrap()
+    };
     let answers = parse_apps(&apps_rpc([(0, Ok(app_root()))]), &[app_id]).unwrap();
     assert_eq!(answers.len(), 1);
     assert_eq!(answers[0].as_ref().unwrap(), &from_page);

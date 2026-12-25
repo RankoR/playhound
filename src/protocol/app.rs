@@ -1,7 +1,10 @@
 use crate::{
     AppDetails, AppId, Availability, DescriptionTranslation, Error, RatingHistogram, Result,
     parser,
-    protocol::common::{has_field, record_overview, storefront_url},
+    protocol::{
+        common::{has_field, record_overview, storefront_url},
+        data_safety::data_safety,
+    },
 };
 
 /// Parses one answer for each of the applications of a details request.
@@ -34,7 +37,11 @@ pub(crate) fn parse_app_html(html: &str, requested_id: AppId) -> Result<AppDetai
             Error::unexpected("app", "missing ds:5 application payload")
         }
     })?;
-    parse_payload(ds5, requested_id)
+    let details = parse_payload(ds5, requested_id)?;
+    Ok(AppDetails {
+        from_web_page: true,
+        ..details
+    })
 }
 
 fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<AppDetails> {
@@ -70,6 +77,8 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         version: parser::text(root, &[140, 0, 0, 0]),
         recent_changes: parser::plain_text(root, &[144, 1, 1]),
         comments: Vec::new(),
+        data_safety: data_safety(root),
+        from_web_page: false,
     })
 }
 

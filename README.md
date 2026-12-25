@@ -668,7 +668,11 @@ metadata:
 - genre ID;
 - release date and update timestamp;
 - version and recent changes;
-- additional comments.
+- additional comments;
+- data-safety declaration;
+- `from_web_page`, which is `true` when Google refused the details call and
+  PlayHound read the page of the website instead. That page has no data-safety
+  declaration.
 
 `score`, `histogram`, and `reviews` describe the requested country. `ratings`
 and the install counts are global.
@@ -681,6 +685,37 @@ that this version does not know. Google leaves the fields for in-app purchases,
 ads, and Play Pass out when they do not apply, so `offers_in_app_purchases`,
 `contains_ads`, and `in_play_pass` are `Some(false)` in that case. An empty
 vector represents an available collection with no elements.
+
+### `DataSafety`
+
+`AppDetails::data_safety` is what the developer declares on the data-safety page:
+
+- `shared` and `collected`: the data types with their category and purposes, and
+  for collected data whether it is `optional`;
+- whether data is encrypted in transit, and whether users can ask for its
+  deletion, with the links for that;
+- whether the application had an independent security review.
+
+It is `None` when the developer has not declared anything, and when
+`from_web_page` is `true`. Two empty lists mean that the developer declares
+neither collection nor sharing. The names of
+categories, types, and purposes do not depend on the locale. A code that this
+version does not know becomes `Unknown`.
+
+```rust
+use playhound::{Client, DataPurpose};
+
+# async fn example() -> playhound::Result<()> {
+let app = Client::new()?.app("com.example.app").await?;
+let for_ads = app.data_safety.is_some_and(|safety| {
+    safety
+        .shared
+        .iter()
+        .any(|data| data.purposes.contains(&DataPurpose::AdvertisingOrMarketing))
+});
+# Ok(())
+# }
+```
 
 ### `Money`
 
