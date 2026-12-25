@@ -63,8 +63,8 @@ storefront provides one. The current storefront normally returns at most about
 is an upper bound rather than a guaranteed result count.
 
 Collections support top-free, top-paid, and top-grossing lists, all modeled
-categories, family age filters, and forward-compatible custom collection and
-category values.
+categories, best-effort family age filters (currently ignored by Google's
+endpoint), and forward-compatible custom collection and category values.
 
 ## Installation
 
@@ -192,7 +192,10 @@ let apps = client
 - `PriceFilter::Paid`.
 
 The default search limit is 20. Limits must be nonzero and fit in a signed
-32-bit wire value. Google may return fewer results than requested.
+32-bit wire value. Google may return fewer results than requested. Continuation
+pages may omit `price` and `is_free` (`None`) for many free listings. If
+fetching or parsing a continuation page fails, the error is returned rather than
+partial results from earlier pages.
 
 ### Collections
 
@@ -223,7 +226,8 @@ Supported collection values:
 | `Collection::TopPaid` | `topselling_paid` |
 | `Collection::TopGrossing` | `topgrossing` |
 
-Supported age values:
+Supported age values (sent best-effort; Google Play's current `vyAe2`
+top-charts endpoint ignores the `age` query parameter):
 
 | Rust value | CLI values |
 | --- | --- |
@@ -324,7 +328,10 @@ for review in &page.items {
 ```
 
 `ReviewSort` values are `Newest`, `Rating`, and `Helpfulness`. The
-default is newest-first with a page size of 100.
+default is newest-first with a page size of 100. Google Play returns an empty
+review list both when an application has no reviews in the requested locale and
+when the application ID does not exist, so `reviews` returns an empty `Page` in
+both cases.
 
 Review pagination tokens are opaque. Pass them back unchanged:
 
@@ -577,7 +584,10 @@ Search and collection results contain:
 - validated `app_id`;
 - localized `title`;
 - canonical `store_url`;
-- optional icon, developer, and developer ID;
+- optional icon, developer, and developer ID (`developer_id` is `None` for
+  collection cards and first-page standard search result cards because Google
+  omits developer URLs from those payloads; featured top search results, search
+  continuation pages, and `AppDetails` populate it when present);
 - optional numeric and localized score;
 - optional exact `Money`;
 - optional free/paid determination;
@@ -601,8 +611,10 @@ metadata:
 - version and recent changes;
 - additional comments.
 
-Optional fields are `None` when Google omits them. An empty vector represents
-an available collection with no elements.
+Optional fields are `None` when Google omits them. `available` and
+`offers_in_app_purchases` report `Some(false)` when a listing explicitly
+indicates unavailability or no in-app purchases. An empty vector represents an
+available collection with no elements.
 
 ### `Money`
 
@@ -761,7 +773,7 @@ List-specific options:
 | --- | --- |
 | `--collection <VALUE>` | `topselling_free` |
 | `--category <VALUE>` | `APPLICATION` |
-| `--age <VALUE>` | No age filter |
+| `--age <VALUE>` | No age filter (best-effort; currently ignored by Google's endpoint) |
 | `--limit <N>` | 50 |
 
 Examples:

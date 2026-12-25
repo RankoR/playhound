@@ -21,7 +21,7 @@ pub(crate) fn set_path(root: &mut Value, path: &[usize], value: Value) {
     }
 }
 
-pub(crate) fn app_html() -> String {
+pub(crate) fn app_root() -> Value {
     let mut root = json!([]);
     set_path(&mut root, &[0, 0], json!("Example App"));
     set_path(&mut root, &[72, 0, 1], json!("Line one<br>Line two"));
@@ -90,8 +90,16 @@ pub(crate) fn app_html() -> String {
     set_path(&mut root, &[10, 0], json!("January 1, 2020"));
     set_path(&mut root, &[145, 0, 1, 0], json!(1_600_000_000));
     set_path(&mut root, &[144, 1, 1], json!("Example changes"));
+    root
+}
+
+pub(crate) fn app_html_from_root(root: Value) -> String {
     let ds5 = json!([null, [null, null, root]]);
     html_data("ds:5", &ds5)
+}
+
+pub(crate) fn app_html() -> String {
+    app_html_from_root(app_root())
 }
 
 pub(crate) fn search_item(app_id: Option<&str>, title: &str) -> Value {
@@ -136,10 +144,10 @@ pub(crate) fn current_search_html_after_featured_section() -> String {
     current_search_html_in_section(None, 1)
 }
 
-fn current_search_html_in_section(token: Option<&str>, section: usize) -> String {
+pub(crate) fn current_search_card(app_id: &str, title: &str, summary: &str) -> Value {
     let mut card = json!([]);
-    set_path(&mut card, &[0, 0], json!("com.example.current"));
-    set_path(&mut card, &[3], json!("Current Search App"));
+    set_path(&mut card, &[0, 0], json!(app_id));
+    set_path(&mut card, &[3], json!(title));
     set_path(
         &mut card,
         &[1, 3, 2],
@@ -149,8 +157,89 @@ fn current_search_html_in_section(token: Option<&str>, section: usize) -> String
     set_path(&mut card, &[4, 1], json!(4.2));
     set_path(&mut card, &[8, 1, 0, 0], json!(0));
     set_path(&mut card, &[8, 1, 0, 1], json!("USD"));
-    set_path(&mut card, &[13, 1], json!("Current example summary"));
+    set_path(&mut card, &[13, 1], json!(summary));
     set_path(&mut card, &[14], json!("Example Developer"));
+    card
+}
+
+pub(crate) fn current_search_hero_html(
+    hero_id: &str,
+    include_id_map: bool,
+    card_id: &str,
+    continuation_token: Option<&str>,
+    tracking_token: Option<&str>,
+) -> String {
+    let mut details = json!([]);
+    set_path(&mut details, &[0, 0], json!("Example Hero App"));
+    set_path(
+        &mut details,
+        &[95, 0, 3, 2],
+        json!("https://example.invalid/hero-icon.png"),
+    );
+    set_path(&mut details, &[68, 0], json!("Hero Developer"));
+    set_path(
+        &mut details,
+        &[68, 1, 4, 2],
+        json!("/store/apps/dev?id=HERO_DEV&hl=en"),
+    );
+    set_path(&mut details, &[51, 0, 0], json!("4.7"));
+    set_path(&mut details, &[51, 0, 1], json!(4.7));
+    set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 0], json!(4_990_000));
+    set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 1], json!("USD"));
+    set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 2], json!("$4.99"));
+    set_path(&mut details, &[73, 0, 1], json!("Fast &amp; simple"));
+
+    let mut hero = json!([]);
+    set_path(&mut hero, &[16, 2], details);
+    if include_id_map {
+        set_path(&mut hero, &[16, 3], json!({ "12": [[hero_id, 7]] }));
+    }
+    set_path(
+        &mut hero,
+        &[17, 0, 0, 4, 2],
+        json!(format!("/store/apps/details?id={hero_id}")),
+    );
+
+    let card = current_search_card(card_id, "Current Search App", "Cards &amp; more<br>Line");
+    let mut ds4 = json!([]);
+    set_path(&mut ds4, &[0, 1, 0, 23], hero);
+    set_path(&mut ds4, &[0, 1, 1, 22, 0], json!([[card]]));
+    if let Some(token) = continuation_token {
+        set_path(&mut ds4, &[0, 1, 1, 22, 1, 3, 1], json!(token));
+    }
+    if let Some(token) = tracking_token {
+        set_path(&mut ds4, &[1, 0], json!(token));
+    }
+    html_data("ds:4", &ds4)
+}
+
+pub(crate) fn current_empty_search_with_nav_ds1_html() -> String {
+    let mut ds4 = json!([]);
+    set_path(
+        &mut ds4,
+        &[0, 1, 0, 25],
+        json!([[[[null, "No results for example"], null, 1]]]),
+    );
+    let ds1 = json!([["Library & devices", "Payments & subscriptions"]]);
+    format!(
+        "<html><script>AF_initDataCallback({{key: 'ds:1', hash: 'fixture', data:{}, sideChannel: {{}}}});</script><script>AF_initDataCallback({{key: 'ds:4', hash: 'fixture', data:{}, sideChannel: {{}}}});</script></html>",
+        serde_json::to_string(&ds1).expect("fixture JSON"),
+        serde_json::to_string(&ds4).expect("fixture JSON"),
+    )
+}
+
+pub(crate) fn current_unknown_ds4_html() -> String {
+    let mut ds4 = json!([]);
+    set_path(&mut ds4, &[0, 1, 0, 99], json!(["unknown"]));
+    html_data("ds:4", &ds4)
+}
+
+fn current_search_html_in_section(token: Option<&str>, section: usize) -> String {
+    let card = current_search_card(
+        "com.example.current",
+        "Current Search App",
+        "Current example summary",
+    );
     let mut ds4 = json!([]);
     if section > 0 {
         set_path(&mut ds4, &[0, 1, 0, 23, 0], json!("featured section"));
@@ -183,7 +272,11 @@ pub(crate) fn list_rpc() -> String {
     set_path(&mut app, &[4, 1], json!(4.0));
     set_path(&mut app, &[8, 1, 0, 0], json!(0));
     set_path(&mut app, &[8, 1, 0, 1], json!("USD"));
-    set_path(&mut app, &[13, 1], json!("Listed summary"));
+    set_path(
+        &mut app,
+        &[13, 1],
+        json!("Listed &amp; great<br><b>App</b>"),
+    );
     set_path(&mut app, &[14], json!("Listed Developer"));
     let mut inner = json!([]);
     set_path(&mut inner, &[0, 1, 0, 28, 0], json!([[app]]));
@@ -218,7 +311,7 @@ pub(crate) fn rpc(id: &str, inner: Value) -> String {
     serde_json::to_string(&json!([["wrb.fr", id, body, null]])).expect("fixture envelope")
 }
 
-fn html_data(key: &str, value: &Value) -> String {
+pub(crate) fn html_data(key: &str, value: &Value) -> String {
     format!(
         "<html><script>AF_initDataCallback({{key: '{key}', hash: 'fixture', data:{}, sideChannel: {{}}}});</script></html>",
         serde_json::to_string(value).expect("fixture JSON")

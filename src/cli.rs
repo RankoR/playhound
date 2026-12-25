@@ -81,6 +81,7 @@ enum Command {
         collection: Collection,
         #[arg(long, default_value = "APPLICATION")]
         category: Category,
+        /// Family age filter (best-effort; currently ignored by Google's endpoint).
         #[arg(long, value_parser = parse_age)]
         age: Option<AgeRange>,
         #[arg(long, default_value_t = 50)]

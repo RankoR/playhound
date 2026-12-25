@@ -52,3 +52,14 @@ fn scalar_extractors_handle_localized_and_invalid_values() {
     );
     assert_eq!(text(&value, &[99]), None);
 }
+
+#[test]
+fn html_to_plain_text_decodes_entities_and_preserves_breaks() {
+    assert_eq!(
+        html_to_plain_text(
+            "One<br>Two<br/>Three<BR><b>Bold</b> &amp; &#39;quoted&#39; &quot;hi&quot; &lt;tag&gt;"
+        ),
+        "One\r\nTwo\r\nThree\r\nBold & 'quoted' \"hi\" <tag>"
+    );
+    assert_eq!(html_to_plain_text("Plain text"), "Plain text");
+}

@@ -4,6 +4,22 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+- Search returns the featured top result, follows continuation tokens in the
+  current response layout, and deduplicates repeated applications across hero,
+  card, and continuation pages.
+- **Breaking:** `developer_id` is `None` for collection results and for
+  first-page standard search result cards that carry no developer identifier
+  (previously held the developer name); URL-extracted `developer_id` values are
+  now URL-decoded.
+- **Breaking:** `summary`, `description`, and `recent_changes` are plain text
+  with decoded HTML entities rather than raw HTML or entity-encoded strings;
+  `description_html` prefers the localized description.
+- Application details recognize current availability, in-app-purchase,
+  developer-address, and localized not-found responses;
+  `offers_in_app_purchases` is `Some(false)` when a listing declares none.
+- Searches, collections, reviews, and suggestions without results return empty
+  values instead of `UnexpectedResponse`.
+
 ## [0.2.0] - 2026-12-25
 
 - **Breaking:** upgrade `jiff` from 0.2 to 1.x. The public timestamp fields on
