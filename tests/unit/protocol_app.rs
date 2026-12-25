@@ -23,7 +23,10 @@ fn parses_complete_sanitized_app_fixture() {
         Some("https://play.google.com/store/apps/developer?id=Example+Developer")
     );
     assert_eq!(app.histogram.as_ref().unwrap().five_star, 5);
-    assert_eq!(app.screenshot_urls[0].host_str(), Some("example.invalid"));
+    assert_eq!(
+        app.overview.screenshot_urls[0].host_str(),
+        Some("example.invalid")
+    );
 }
 
 #[test]

@@ -424,6 +424,19 @@ pub struct AppOverview {
     pub description: Option<String>,
     /// Description markup returned by Google Play, when present.
     pub description_html: Option<String>,
+    /// Localized genre name, when present.
+    pub genre: Option<String>,
+    /// Localized install-count text, when present.
+    pub installs_text: Option<String>,
+    /// Localized content-rating label, when present.
+    pub content_rating: Option<String>,
+    /// Header artwork URL, when present.
+    pub header_image_url: Option<Url>,
+    /// Screenshot URLs in listing order, for all device types together.
+    #[serde(default)]
+    pub screenshot_urls: Vec<Url>,
+    /// Promotional video URL, when present.
+    pub video_url: Option<Url>,
 }
 
 /// Origin of a description that Google translated by machine.
@@ -456,8 +469,6 @@ pub struct AppDetails {
     ///
     /// Google may translate `overview.summary` in the same way, without a mark.
     pub description_translation: Option<DescriptionTranslation>,
-    /// Localized install-count text.
-    pub installs_text: Option<String>,
     /// Lower bound of the install count.
     pub min_installs: Option<u64>,
     /// Upper estimate of the install count.
@@ -494,18 +505,8 @@ pub struct AppDetails {
     pub developer_address: Option<String>,
     /// Privacy-policy URL.
     pub privacy_policy: Option<Url>,
-    /// Localized genre name.
-    pub genre: Option<String>,
     /// Google Play genre identifier.
     pub genre_id: Option<String>,
-    /// Header artwork URL.
-    pub header_image_url: Option<Url>,
-    /// Screenshot URLs in listing order.
-    pub screenshot_urls: Vec<Url>,
-    /// Promotional video URL.
-    pub video_url: Option<Url>,
-    /// Localized content-rating label.
-    pub content_rating: Option<String>,
     /// Localized original release date.
     pub released: Option<String>,
     /// Last-update instant.

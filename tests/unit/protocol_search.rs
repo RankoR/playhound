@@ -94,6 +94,27 @@ fn skips_card_without_identity() {
 }
 
 #[test]
+fn drops_only_the_header_image_that_google_appends_to_screenshots() {
+    use crate::test_support::fixtures::{image, set_path};
+
+    let header = "https://example.invalid/header.png";
+    let shot = "https://example.invalid/shot.png";
+    for (sent, expected) in [
+        (vec![shot, header], vec![shot]),
+        (vec![header, shot, header], vec![header, shot]),
+        (vec![header, shot], vec![header, shot]),
+        (vec![], vec![]),
+    ] {
+        let mut card = search_card("com.example.one", "First");
+        let images: Vec<_> = sent.into_iter().map(image).collect();
+        set_path(&mut card, &[0, 2], images.into());
+        let page = parse_search(&search_rpc(vec![card], None)).unwrap();
+        let urls = page.items[0].screenshot_urls.iter().map(url::Url::as_str);
+        assert_eq!(urls.collect::<Vec<_>>(), expected);
+    }
+}
+
+#[test]
 fn parses_hero_section_before_cards_and_extracts_real_continuation_token() {
     let html = crate::test_support::fixtures::current_search_hero_html(
         "com.example.hero",

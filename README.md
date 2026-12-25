@@ -642,7 +642,9 @@ Search and collection results contain:
   carry only the full description);
 - optional plain and HTML descriptions. Collection and search results hold the
   text of the developer; `AppDetails` holds Google's translation when the
-  developer has no text in the requested language.
+  developer has no text in the requested language;
+- optional genre name, install text, and content rating;
+- header image, screenshots, and video.
 
 One search result is an exception. When PlayHound has to read the search page of
 the website, its featured first result is a full record: it has the developer ID
@@ -654,14 +656,12 @@ and the summary, and its description may be Google's translation.
 metadata:
 
 - origin and original text of a machine-translated description;
-- install text and min/max install counts;
+- min/max install counts;
 - rating/review counts and star histogram;
 - availability, including pre-registration, and in-app-purchase declaration;
 - required Android version;
 - developer page, email, website, address, and privacy policy;
-- genre and genre ID;
-- header image, screenshots, and video;
-- content rating;
+- genre ID;
 - release date and update timestamp;
 - version and recent changes;
 - additional comments.

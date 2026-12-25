@@ -24,20 +24,6 @@ pub(crate) fn query_param(raw: &str, key: &str) -> Option<String> {
         .find_map(|(name, value)| (name == key && !value.is_empty()).then(|| value.into_owned()))
 }
 
-/// Reads the numeric developer ID of an application record.
-///
-/// The developer link is no substitute: for a developer without a branded page
-/// it holds the name.
-pub(crate) fn developer_id(record: &Value) -> Option<String> {
-    parser::nonempty_text(record, &[68, 2])
-}
-
-/// Reads the description of an application record, translated when Google has a
-/// translation for the requested language.
-pub(crate) fn description_html(record: &Value) -> Option<String> {
-    parser::nonempty_text(record, &[12, 0, 0, 1]).or_else(|| parser::text(record, &[72, 0, 1]))
-}
-
 pub(crate) fn money(
     root: &Value,
     micros_path: &[usize],
@@ -52,36 +38,50 @@ pub(crate) fn money(
     })
 }
 
-pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
-    let details = parser::at(hero, &[16, 2])?;
-    let raw_id = parser::text(hero, &[16, 11, 0, 0]).or_else(|| {
-        parser::text(hero, &[17, 0, 0, 4, 2]).and_then(|raw| query_param(&raw, "id"))
-    })?;
-    let app_id = AppId::new(raw_id).ok()?;
-    let title = parser::text(details, &[0, 0])?;
+/// Reads the shared fields of a full application record, which details and the
+/// featured search result have in common.
+pub(crate) fn record_overview(record: &Value, app_id: AppId) -> Option<AppOverview> {
+    let title = parser::text(record, &[0, 0])?;
     let price = money(
-        details,
+        record,
         &[57, 0, 0, 0, 0, 1, 0, 0],
         &[57, 0, 0, 0, 0, 1, 0, 1],
         &[57, 0, 0, 0, 0, 1, 0, 2],
     );
     let is_free = price.as_ref().map(Money::is_free);
-    let description_html = description_html(details);
+    // Google puts its translation, when there is one, next to the original.
+    let description_html =
+        parser::nonempty_text(record, &[12, 0, 0, 1]).or_else(|| parser::text(record, &[72, 0, 1]));
     Some(AppOverview {
         store_url: store_url(&app_id),
         app_id,
         title,
-        icon_url: parser::url(details, &[95, 0, 3, 2]),
-        developer: parser::text(details, &[68, 0]),
-        developer_id: developer_id(details),
-        score: parser::float(details, &[51, 0, 1]),
-        score_text: parser::text(details, &[51, 0, 0]),
+        icon_url: parser::url(record, &[95, 0, 3, 2]),
+        developer: parser::text(record, &[68, 0]),
+        // The developer link is no substitute: for a developer without a
+        // branded page it holds the name.
+        developer_id: parser::nonempty_text(record, &[68, 2]),
+        score: parser::float(record, &[51, 0, 1]),
+        score_text: parser::text(record, &[51, 0, 0]),
         price,
         is_free,
-        summary: parser::plain_text(details, &[73, 0, 1]),
+        summary: parser::plain_text(record, &[73, 0, 1]),
         description: description_html.as_deref().map(parser::html_to_plain_text),
         description_html,
+        genre: parser::text(record, &[79, 0, 0, 0]),
+        installs_text: parser::text(record, &[13, 0]),
+        content_rating: parser::text(record, &[9, 0]),
+        header_image_url: parser::url(record, &[96, 0, 3, 2]),
+        screenshot_urls: image_urls(record, &[78, 0]),
+        video_url: parser::url(record, &[100, 0, 0, 3, 2]),
     })
+}
+
+pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
+    let raw_id = parser::text(hero, &[16, 11, 0, 0]).or_else(|| {
+        parser::text(hero, &[17, 0, 0, 4, 2]).and_then(|raw| query_param(&raw, "id"))
+    })?;
+    record_overview(parser::at(hero, &[16, 2])?, AppId::new(raw_id).ok()?)
 }
 
 fn card_overview(raw: &Value) -> Option<AppOverview> {
@@ -106,6 +106,12 @@ fn card_overview(raw: &Value) -> Option<AppOverview> {
         summary: None,
         description: parser::plain_text(item, &[13, 1]),
         description_html: parser::text(item, &[13, 1]),
+        genre: parser::nonempty_text(item, &[5]),
+        installs_text: parser::nonempty_text(item, &[15]),
+        content_rating: parser::nonempty_text(item, &[24, 0]),
+        header_image_url: parser::url(item, &[22, 3, 2]),
+        screenshot_urls: image_urls(item, &[2]),
+        video_url: parser::url(item, &[12, 0, 0, 3, 2]),
     })
 }
 
@@ -132,6 +138,15 @@ pub(crate) fn card_overviews(cards: &[Value], operation: &'static str) -> Option
         })
         .collect::<Vec<_>>();
     (cards.is_empty() || !apps.is_empty()).then_some(apps)
+}
+
+fn image_urls(root: &Value, path: &[usize]) -> Vec<Url> {
+    parser::at(root, path)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|image| parser::url(image, &[3, 2]))
+        .collect()
 }
 
 #[cfg(test)]

@@ -349,7 +349,7 @@ fn app_human(app: &playhound::AppDetails) {
     if let Some(score) = app.overview.score {
         println!("Score:     {score:.2}");
     }
-    if let Some(installs) = &app.installs_text {
+    if let Some(installs) = &app.overview.installs_text {
         println!("Installs:  {installs}");
     }
     match app.availability {
