@@ -4,13 +4,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
-- Search returns the featured top result, follows continuation tokens in the
-  current response layout, and deduplicates repeated applications across hero,
-  card, and continuation pages.
-- **Breaking:** `developer_id` is `None` for collection results and for
-  first-page standard search result cards that carry no developer identifier
-  (previously held the developer name); URL-extracted `developer_id` values are
-  now URL-decoded.
+- Search reaches up to about 250 results instead of about 30, and every result
+  has its price. It uses the storefront search call and falls back to the search
+  page of the website when Google refuses the call. Repeated applications are
+  removed.
+- **Breaking:** `developer_id` is `None` for collection and search results,
+  whose cards carry no developer identifier (previously held the developer name);
+  URL-extracted `developer_id` values are now URL-decoded.
 - **Breaking:** `summary`, `description`, and `recent_changes` are plain text
   with decoded HTML entities rather than raw HTML or entity-encoded strings;
   `description_html` prefers the localized description.
@@ -29,9 +29,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   before transmission.
 - Document that `NotFound` also covers applications blocked in the requested
   country, and which rating numbers depend on the country.
-- **Breaking:** `summary` is `None` on collection cards and regular search
-  cards. It held the full description there, because Google sends no short
-  summary with a card.
+- **Breaking:** `summary` is `None` on collection and search results. It held
+  the full description there, because Google sends no short summary with a card.
+  Only the featured result of the fallback search page keeps its summary and
+  developer ID.
 - **Breaking:** `description` and `description_html` move from `AppDetails` to
   `AppOverview`, so search and collection results carry them too, in the
   language of the developer. The JSON form of `AppDetails` does not change.
@@ -40,6 +41,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Document that a chart holds at most 200 applications.
 - Add the `TopNewFree`, `TopNewPaid`, and `Trending` collections, six
   `FAMILY_*` categories, and the Android Auto category.
+- A search or collection answer in which no entry can be read is an
+  `UnexpectedResponse` instead of an empty list.
 
 ## [0.2.0] - 2026-12-25
 

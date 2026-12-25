@@ -2,7 +2,8 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::{
-    AppId, ListQuery, Locale, ReviewQuery, SearchQuery, SuggestionQuery, transport::HttpRequest,
+    AppId, ListQuery, Locale, PriceFilter, ReviewQuery, SearchQuery, SuggestionQuery,
+    transport::HttpRequest,
 };
 
 const RPC_PATH: &str = "/_/PlayStoreUi/data/batchexecute";
@@ -25,17 +26,50 @@ pub(crate) fn app_request(app_id: &AppId, locale: &Locale) -> HttpRequest {
     }
 }
 
-pub(crate) fn search_request(query_value: &SearchQuery, locale: &Locale) -> HttpRequest {
-    let price = match query_value.price {
-        crate::PriceFilter::All => 0,
-        crate::PriceFilter::Free => 1,
-        crate::PriceFilter::Paid => 2,
-    };
+const fn price_wire_value(price: PriceFilter) -> u8 {
+    match price {
+        PriceFilter::All => 0,
+        PriceFilter::Free => 1,
+        PriceFilter::Paid => 2,
+    }
+}
+
+/// Paging and content of one search page: 50 results, the storefront maximum,
+/// and 12, the component with the result cards.
+fn search_page_spec() -> Value {
+    json!([[8, [50, 50]], null, null, [12]])
+}
+
+pub(crate) fn search_request(query: &SearchQuery, locale: &Locale) -> HttpRequest {
+    // In order: page, term, applications only, no child filter, complete result
+    // list with the price filter, spelling correction. The outer `[1]` selects
+    // the current card format, which carries a price on every page.
+    let inner = json!([
+        [
+            [],
+            search_page_spec(),
+            [query.term],
+            4,
+            [null, 1],
+            null,
+            null,
+            [2, price_wire_value(query.price)],
+            [1]
+        ],
+        [1]
+    ]);
+    rpc_request("lGYRle", inner, locale, Vec::new())
+}
+
+pub(crate) fn search_html_request(query_value: &SearchQuery, locale: &Locale) -> HttpRequest {
     let mut query = locale_query(locale);
     query.extend([
         ("q".into(), query_value.term.clone()),
         ("c".into(), "apps".into()),
-        ("price".into(), price.to_string()),
+        (
+            "price".into(),
+            price_wire_value(query_value.price).to_string(),
+        ),
     ]);
     HttpRequest {
         method: Method::GET,
@@ -46,33 +80,8 @@ pub(crate) fn search_request(query_value: &SearchQuery, locale: &Locale) -> Http
 }
 
 pub(crate) fn search_page_request(token: &str, locale: &Locale) -> HttpRequest {
-    let inner = json!([[
-        null,
-        [
-            [10, [10, 100]],
-            true,
-            null,
-            [
-                96, 27, 4, 8, 57, 30, 110, 79, 11, 16, 49, 1, 3, 9, 12, 104, 55, 56, 51, 10, 34, 77
-            ]
-        ],
-        null,
-        token
-    ]]);
-    rpc_request(
-        "qnKhOb",
-        inner,
-        locale,
-        vec![
-            ("f.sid".into(), "-697906427155521722".into()),
-            ("bl".into(), "boq_playuiserver_20190903.08_p0".into()),
-            ("authuser".into(), String::new()),
-            ("soc-app".into(), "121".into()),
-            ("soc-platform".into(), "1".into()),
-            ("soc-device".into(), "1".into()),
-            ("_reqid".into(), "1065213".into()),
-        ],
-    )
+    let inner = json!([[null, search_page_spec(), null, token], [1]]);
+    rpc_request("qnKhOb", inner, locale, Vec::new())
 }
 
 pub(crate) fn list_request(request: &ListQuery, locale: &Locale) -> HttpRequest {

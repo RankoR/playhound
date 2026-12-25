@@ -57,10 +57,9 @@ statistics, install ranges, developer contact information, media URLs, content
 rating, release information, version information, and release notes when Google
 supplies them.
 
-Search supports free/paid filtering and follows a continuation token when the
-storefront provides one. The current storefront normally returns at most about
-30 search results and may provide no continuation token, so a requested limit
-is an upper bound rather than a guaranteed result count.
+Search supports free/paid filtering and follows continuation pages. Google Play
+returns at most about 250 results for a term, so a requested limit is an upper
+bound rather than a guaranteed result count.
 
 Collections support the top-free, top-paid, top-grossing, new-free, new-paid,
 and trending charts, all modeled categories, child age filters, and
@@ -192,10 +191,12 @@ let apps = client
 - `PriceFilter::Paid`.
 
 The default search limit is 20. Limits must be nonzero and fit in a signed
-32-bit wire value. Google may return fewer results than requested. Continuation
-pages may omit `price` and `is_free` (`None`) for many free listings. If
-fetching or parsing a continuation page fails, the error is returned rather than
-partial results from earlier pages.
+32-bit wire value. Google returns up to 50 results per request and at most about
+250 for a term. If fetching or parsing a continuation page fails, the error is
+returned rather than partial results from earlier pages.
+
+When Google refuses the search call, PlayHound logs a warning and reads the
+search page of the website instead, which may hold fewer results.
 
 ### Collections
 
@@ -603,17 +604,20 @@ Search and collection results contain:
 - localized `title`;
 - canonical `store_url`;
 - optional icon, developer, and developer ID (`developer_id` is `None` for
-  collection cards and first-page standard search result cards because Google
-  omits developer URLs from those payloads; featured top search results, search
-  continuation pages, and `AppDetails` populate it when present);
+  collection and search results because Google omits it from cards;
+  `AppDetails` has it);
 - optional numeric and localized score;
 - optional exact `Money`;
 - optional free/paid determination;
-- optional localized summary (`None` on collection cards and regular search
-  cards, which carry only the full description);
+- optional localized summary (`None` for collection and search results, which
+  carry only the full description);
 - optional plain and HTML descriptions. Collection and search results hold the
   text of the developer; `AppDetails` holds Google's translation when the
   developer has no text in the requested language.
+
+One search result is an exception. When PlayHound has to read the search page of
+the website, its featured first result is a full record: it has the developer ID
+and the summary, and its description may be Google's translation.
 
 ### `AppDetails`
 

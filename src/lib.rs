@@ -5,6 +5,7 @@ mod client;
 mod config;
 mod error;
 mod model;
+mod operation;
 mod parser;
 mod protocol;
 mod request;

@@ -5,7 +5,7 @@ use crate::test_support::fixtures::rpc_calls;
 fn request_builders_encode_locale_and_inputs() {
     let locale = Locale::new("pt", "br").unwrap();
     let search = SearchQuery::new("example").price(crate::PriceFilter::Paid);
-    let wire = search_request(&search, &locale);
+    let wire = search_html_request(&search, &locale);
     assert_eq!(wire.path, "/store/search");
     assert!(wire.query.contains(&("c".into(), "apps".into())));
     assert!(wire.query.contains(&("hl".into(), "pt".into())));
@@ -62,4 +62,40 @@ fn proxy_independent_review_payload_contains_token() {
     let request = ReviewQuery::new("com.example.app").page_token(token);
     let wire = review_request(&request, &AppId::new("com.example.app").unwrap(), &locale);
     assert!(wire.form.unwrap()[0].1.contains("TOKEN"));
+}
+
+#[test]
+fn search_calls_ask_for_the_complete_result_list_in_the_current_format() {
+    let query = SearchQuery::new("a \"term\"").price(PriceFilter::Free);
+    let wire = search_request(&query, &Locale::new("pt", "br").unwrap());
+    assert_eq!(wire.path, RPC_PATH);
+    assert!(wire.query.contains(&("hl".into(), "pt".into())));
+    let page = json!([[8, [50, 50]], null, null, [12]]);
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "lGYRle".to_owned(),
+            json!([
+                [
+                    [],
+                    page,
+                    ["a \"term\""],
+                    4,
+                    [null, 1],
+                    null,
+                    null,
+                    [2, 1],
+                    [1]
+                ],
+                [1]
+            ])
+        )]
+    );
+    assert_eq!(
+        rpc_calls(&search_page_request("TOKEN", &Locale::default())),
+        [(
+            "qnKhOb".to_owned(),
+            json!([[null, page, null, "TOKEN"], [1]])
+        )]
+    );
 }

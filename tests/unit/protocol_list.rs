@@ -35,6 +35,8 @@ fn invalid_list_root_is_unexpected_response() {
         serde_json::json!([]),
         serde_json::json!([[]]),
         serde_json::json!([[null, [[["unknown"]]]]]),
+        // A chart whose cards are all in an unknown format.
+        serde_json::json!([[null, [[{"29": [[["moved"], ["moved"]]]}]]]]),
     ] {
         let error = parse_list(&crate::test_support::fixtures::rpc("vyAe2", inner)).unwrap_err();
         assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
