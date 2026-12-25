@@ -942,6 +942,21 @@ pub struct SitemapEntry {
     pub app_id: Option<AppId>,
 }
 
+/// A category in the menu of the store.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct CategoryInfo {
+    /// Category identifier. A category that this version does not know is
+    /// [`Category::Custom`].
+    pub category: Category,
+    /// Localized name.
+    pub name: String,
+    /// [`Category::Game`] for a category of games and [`Category::Family`] for
+    /// a theme of the kids category. `None` for these two and for every other
+    /// category of applications.
+    pub parent: Option<Category>,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;

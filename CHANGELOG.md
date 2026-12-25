@@ -99,6 +99,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   `playhound sitemap-index` and `playhound sitemap`. They read the sitemaps that
   Google publishes, which list the applications of the whole store. Gzip files
   are unpacked, and `max_response_bytes` limits their unpacked size too.
+- Add `Client::categories` and `playhound categories`, which read the categories
+  of the store menu with their localized names.
 
 ## [0.2.0] - 2026-12-25
 

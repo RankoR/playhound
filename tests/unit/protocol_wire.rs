@@ -264,3 +264,10 @@ fn review_calls_by_id_use_the_modes_for_one_review_and_for_its_history() {
         )]
     );
 }
+
+#[test]
+fn the_category_menu_is_requested_without_arguments() {
+    let wire = categories_request(&Locale::new("pt", "br").unwrap());
+    assert!(wire.query.contains(&("hl".into(), "pt".into())));
+    assert_eq!(rpc_calls(&wire), [("KT5WVe".to_owned(), json!([]))]);
+}

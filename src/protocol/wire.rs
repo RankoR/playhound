@@ -284,6 +284,10 @@ pub(crate) fn sitemap_request(path: &str) -> HttpRequest {
     }
 }
 
+pub(crate) fn categories_request(locale: &Locale) -> HttpRequest {
+    rpc_request("KT5WVe", &json!([]), locale, Vec::new())
+}
+
 fn rpc_request(
     rpc_id: &str,
     inner: &Value,

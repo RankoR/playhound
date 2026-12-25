@@ -3,7 +3,7 @@ use std::{num::NonZeroU32, sync::Arc, time::Duration};
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
-    AppDetails, AppOverview, AppRequest, AppsRequest, Developer, DeveloperAppsQuery,
+    AppDetails, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer, DeveloperAppsQuery,
     DeveloperRequest, Error, ListQuery, Locale, Page, Proxy, Result, RetryPolicy, Review,
     ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SitemapEntry, SitemapFile,
     SuggestionQuery,
@@ -438,6 +438,21 @@ impl Client {
     /// HTTP status error.
     pub async fn sitemap(&self, file: &SitemapFile) -> Result<Vec<SitemapEntry>> {
         protocol::parse_sitemap(&self.execute(protocol::sitemap_request(file.path())).await?)
+    }
+
+    /// Lists the categories in the menu of the store, with localized names.
+    ///
+    /// The names use the default locale of the client. The list depends on the
+    /// country, and it leaves out [`Category::Application`](crate::Category),
+    /// which stands for all applications.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a transport failure, a rejected call, or an
+    /// unrecognized upstream response.
+    pub async fn categories(&self) -> Result<Vec<CategoryInfo>> {
+        let wire = protocol::categories_request(&self.config.locale);
+        protocol::parse_categories(&self.execute(wire).await?)
     }
 
     async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {
