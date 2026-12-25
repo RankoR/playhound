@@ -63,8 +63,8 @@ storefront provides one. The current storefront normally returns at most about
 is an upper bound rather than a guaranteed result count.
 
 Collections support top-free, top-paid, and top-grossing lists, all modeled
-categories, best-effort family age filters (currently ignored by Google's
-endpoint), and forward-compatible custom collection and category values.
+categories, child age filters, and forward-compatible custom collection and
+category values.
 
 ## Installation
 
@@ -216,7 +216,10 @@ let apps = client
 ```
 
 `ListQuery::default()` requests the top-free `APPLICATION` collection with
-a limit of 50.
+a limit of 50. A chart holds at most 200 applications, and many are shorter, so
+a larger limit has no effect. An unknown collection or category usually returns
+an empty list, not an error. Google ignores an unknown suffix after `_`:
+`topselling_free_tablet` returns the ordinary `topselling_free` chart.
 
 Supported collection values:
 
@@ -226,8 +229,8 @@ Supported collection values:
 | `Collection::TopPaid` | `topselling_paid` |
 | `Collection::TopGrossing` | `topgrossing` |
 
-Supported age values (sent best-effort; Google Play's current `vyAe2`
-top-charts endpoint ignores the `age` query parameter):
+Supported age values, which restrict a chart to applications for children of
+that age:
 
 | Rust value | CLI values |
 | --- | --- |
@@ -793,7 +796,7 @@ List-specific options:
 | --- | --- |
 | `--collection <VALUE>` | `topselling_free` |
 | `--category <VALUE>` | `APPLICATION` |
-| `--age <VALUE>` | No age filter (best-effort; currently ignored by Google's endpoint) |
+| `--age <VALUE>` | No age filter |
 | `--limit <N>` | 50 |
 
 Examples:

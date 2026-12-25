@@ -248,7 +248,7 @@ impl Client {
     pub async fn list(&self, request: ListQuery) -> Result<Vec<AppOverview>> {
         validate_limit("list limit", request.limit)?;
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
-        let wire = protocol::list_request(&request, locale)?;
+        let wire = protocol::list_request(&request, locale);
         protocol::parse_list(&self.execute(wire).await?)
     }
 

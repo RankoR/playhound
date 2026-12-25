@@ -251,7 +251,7 @@ impl Client {
     pub fn list(&self, request: ListQuery) -> Result<Vec<AppOverview>> {
         validate_limit("list limit", request.limit)?;
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
-        protocol::parse_list(&self.execute(protocol::list_request(&request, locale)?)?)
+        protocol::parse_list(&self.execute(protocol::list_request(&request, locale))?)
     }
 
     /// Fetches one review page.

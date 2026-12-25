@@ -1,4 +1,5 @@
 use super::*;
+use crate::test_support::fixtures::rpc_calls;
 
 #[test]
 fn request_builders_encode_locale_and_inputs() {
@@ -10,11 +11,48 @@ fn request_builders_encode_locale_and_inputs() {
     assert!(wire.query.contains(&("hl".into(), "pt".into())));
     assert!(wire.query.contains(&("gl".into(), "br".into())));
     assert!(wire.query.contains(&("price".into(), "2".into())));
+}
 
-    let list = list_request(&ListQuery::default().limit(12), &locale).unwrap();
-    let form = &list.form.unwrap()[0].1;
-    assert!(form.contains("topselling_free"));
-    assert!(form.contains("APPLICATION"));
+#[test]
+fn chart_request_carries_the_age_range_inside_the_call() {
+    let locale = Locale::new("pt", "br").unwrap();
+    let query = ListQuery::default().limit(12);
+    let wire = list_request(&query, &locale);
+    assert!(wire.query.contains(&("gl".into(), "br".into())));
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "vyAe2".to_owned(),
+            json!([[
+                null,
+                [[8, [20, 12]], null, null, [113]],
+                [2, "topselling_free", "APPLICATION"]
+            ]])
+        )]
+    );
+
+    for (age, wire_value) in [
+        (crate::AgeRange::FiveAndUnder, 2),
+        (crate::AgeRange::SixToEight, 3),
+        (crate::AgeRange::NineAndUp, 4),
+    ] {
+        let wire = list_request(&query.clone().age(age), &locale);
+        let (_, arguments) = &rpc_calls(&wire)[0];
+        assert_eq!(
+            arguments[0][2],
+            json!([2, "topselling_free", "APPLICATION", wire_value])
+        );
+    }
+}
+
+#[test]
+fn chart_request_escapes_custom_values() {
+    let query = ListQuery::new(
+        crate::Collection::custom("a\"b").unwrap(),
+        crate::Category::custom("C\\D").unwrap(),
+    );
+    let (_, arguments) = &rpc_calls(&list_request(&query, &Locale::default()))[0];
+    assert_eq!(arguments[0][2], json!([2, "a\"b", "C\\D"]));
 }
 
 #[test]
