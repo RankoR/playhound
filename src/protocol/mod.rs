@@ -15,6 +15,7 @@ mod reviews;
 mod search;
 mod signing;
 mod sitemaps;
+mod stories;
 mod suggestions;
 mod wire;
 
@@ -32,6 +33,7 @@ pub(crate) use review_history::{parse_review, parse_review_history};
 pub(crate) use reviews::parse_reviews;
 pub(crate) use search::{parse_search, parse_search_html, parse_search_page};
 pub(crate) use sitemaps::{parse_robots, parse_sitemap, parse_sitemap_index};
+pub(crate) use stories::{parse_stories, stories_request};
 pub(crate) use suggestions::parse_suggestions;
 pub(crate) use wire::{
     app_html_request, apps_request, categories_request, cluster_page_request,

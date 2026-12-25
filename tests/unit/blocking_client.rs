@@ -8,7 +8,8 @@ use crate::{
         app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, event,
         event_list_rpc, events_rpc, home_row, home_rpc, list_rpc, promotion_page_rpc,
         promotion_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc, search_rpc,
-        similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, suggestions_rpc,
+        similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, stories_rpc, story,
+        suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -191,6 +192,14 @@ fn blocking_events_loads_the_details() {
     let events = client.events("com.example.app").unwrap();
     assert_eq!(events[0].title, "Example event");
     assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn blocking_stories_reads_the_list() {
+    let transport = FakeBlockingTransport::new([stories_rpc(vec![story("mc_example")])]);
+    let client = Client::with_test_transport(transport);
+    let stories = client.stories("com.example.app").unwrap();
+    assert_eq!(stories[0].id, "mc_example");
 }
 
 #[test]

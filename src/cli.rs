@@ -168,6 +168,8 @@ enum Command {
     },
     /// List the events, offers, and major updates of an application.
     Events { app_id: String },
+    /// List the editorial stories that feature an application.
+    Stories { app_id: String },
     /// Exercise every supported operation and report a summary.
     CheckAll {
         #[arg(long)]
@@ -424,6 +426,11 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             &client.events(app_id.as_str()).await?,
             json_output,
             events_human,
+        ),
+        Command::Stories { app_id } => output_slice(
+            &client.stories(app_id.as_str()).await?,
+            json_output,
+            stories_human,
         ),
         Command::CheckAll {
             app_id,
@@ -683,6 +690,16 @@ fn events_human(events: &[playhound::AppEvent]) {
         if let (Some(start), Some(end)) = (event.start, event.end) {
             println!("     {start} to {end}");
         }
+    }
+}
+
+fn stories_human(stories: &[playhound::EditorialStory]) {
+    for story in stories {
+        println!("{}", story.title);
+        if let Some(subtitle) = &story.subtitle {
+            println!("     {subtitle}");
+        }
+        println!("     {}", story.url);
     }
 }
 

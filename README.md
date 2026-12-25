@@ -10,8 +10,8 @@ provides:
 - an async-first Rust library;
 - an optional native blocking client;
 - a command-line interface;
-- application details, events, search, collections, similar applications,
-  developers, promotions, reviews, and suggestions;
+- application details, events, editorial stories, search, collections, similar
+  applications, developers, promotions, reviews, and suggestions;
 - HTTP, HTTPS, SOCKS5, and SOCKS5h proxy support;
 - localized requests, throttling, bounded retries, and response-size limits;
 - Serde-compatible public models and structured errors.
@@ -56,6 +56,7 @@ all applicable terms and laws.
 | Developer profile | `Client::developer` | `playhound developer` | `Option<Developer>` |
 | Promotions | `Client::promotion` | `playhound promotion` | `Vec<AppOverview>` |
 | Events and offers | `Client::events` | `playhound events` | `Vec<AppEvent>` |
+| Editorial stories | `Client::stories` | `playhound stories` | `Vec<EditorialStory>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | One review | `Client::review` | `playhound review` | `Review` |
 | Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
@@ -500,6 +501,27 @@ nothing and when the application ID does not exist. Google sometimes answers
 with an empty list by mistake, so PlayHound asks once more before it reports an
 empty list. An event without readable details is left out; the call fails when
 that leaves none. Pass an `AppRequest` to override the locale.
+
+### Editorial stories
+
+`Client::stories` lists the stories by the Google Play editors that feature an
+application:
+
+```rust
+use playhound::Client;
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+for story in client.stories("com.example.app").await? {
+    println!("{}: {}", story.title, story.url);
+}
+# Ok(())
+# }
+```
+
+The list depends on the country, and it is empty for most applications and for
+an application ID that does not exist. Google changes the order of the stories
+from call to call. PlayHound does not read the text of a story.
 
 ### Reviews
 
@@ -1064,6 +1086,11 @@ image. `kind` is `Event`, `Offer`, or `MajorUpdate`, and `None` for a kind that
 this version does not know; `kind_text` is the localized name of the kind.
 Google gives no price or code for an offer, only the text.
 
+### `EditorialStory`
+
+A story has its ID, page URL, title, and optional subtitle, section label such as
+`From the editors`, and image.
+
 ### `Money`
 
 Prices use integer micros to avoid floating-point loss:
@@ -1338,6 +1365,15 @@ playhound events --json <APP_ID>
 ```
 
 JSON output is an array of `AppEvent` objects.
+
+### Editorial stories
+
+```console
+playhound stories <APP_ID>
+playhound stories --json <APP_ID>
+```
+
+JSON output is an array of `EditorialStory` objects.
 
 ### Reviews
 

@@ -7,8 +7,8 @@ use super::{
 };
 use crate::{AppEvent, AppEventKind, AppId, Error, Locale, Result, parser, transport::HttpRequest};
 
-/// Asks for the row of an application page that `rpc_id` serves, such as its events.
-fn app_row_request(rpc_id: &str, app_id: &AppId, locale: &Locale) -> HttpRequest {
+/// Asks for the row of an application page that `rpc_id` serves, such as its events or stories.
+pub(super) fn app_row_request(rpc_id: &str, app_id: &AppId, locale: &Locale) -> HttpRequest {
     // 184 is the row component. The storefront sends every entry whatever the
     // page size is, but refuses the call without one.
     let inner = json!([[null, [[3, [10]], null, null, [184]], [app_id.as_str(), 7]]]);
@@ -16,7 +16,7 @@ fn app_row_request(rpc_id: &str, app_id: &AppId, locale: &Locale) -> HttpRequest
 }
 
 /// Returns the entries of such a row. An application without entries has none.
-fn app_row(data: &Value) -> Option<&[Value]> {
+pub(super) fn app_row(data: &Value) -> Option<&[Value]> {
     if lacks_sections(data, 1) {
         return Some(&[]);
     }

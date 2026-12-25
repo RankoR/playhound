@@ -809,3 +809,20 @@ pub(crate) fn events_rpc(answers: impl IntoIterator<Item = Result<Value, u32>>) 
         .collect();
     Value::Array(rows).to_string()
 }
+
+/// One entry of the story list.
+pub(crate) fn story(id: &str) -> Value {
+    let mut story = json!([]);
+    set_path(&mut story, &[2, 1], json!("Example &amp; title"));
+    set_path(&mut story, &[3, 1], json!("Example subtitle"));
+    set_path(&mut story, &[4], image("https://example.invalid/story.png"));
+    set_path(&mut story, &[6], json!("Example label"));
+    let link = format!("/store/apps/editorial?id={id}");
+    set_path(&mut story, &[7, 4, 2], json!(link));
+    story
+}
+
+/// The stories that feature an application.
+pub(crate) fn stories_rpc(stories: Vec<Value>) -> String {
+    app_row_rpc("yowZ5", stories)
+}
