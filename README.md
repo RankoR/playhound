@@ -637,7 +637,10 @@ Search and collection results contain:
   `AppDetails` has it);
 - optional numeric and localized score;
 - optional exact `Money`;
-- optional free/paid determination;
+- optional free/paid determination for the current price, and the running `Sale`
+  with the original price, the discount, and the end of the sale;
+- optional price range of in-app products, and whether Play Pass includes the
+  application;
 - optional localized summary (`None` for collection and search results, which
   carry only the full description);
 - optional plain and HTML descriptions. Collection and search results hold the
@@ -658,7 +661,8 @@ metadata:
 - origin and original text of a machine-translated description;
 - min/max install counts;
 - rating/review counts and star histogram;
-- availability, including pre-registration, and in-app-purchase declaration;
+- availability, including pre-registration, and declarations about in-app
+  purchases and ads;
 - required Android version;
 - developer page, email, website, address, and privacy policy;
 - genre ID;
@@ -673,9 +677,10 @@ Optional fields are `None` when Google omits them. `available` is `Some(false)`
 when the application cannot be installed in the requested country, either
 because it is not offered there or because it is still in pre-registration;
 `availability` tells the two apart. Both are `None` when Google sends a status
-that this version does not know. Google leaves the in-app-purchase field out
-when a listing declares none, so `offers_in_app_purchases` is `Some(false)` in
-that case. An empty vector represents an available collection with no elements.
+that this version does not know. Google leaves the fields for in-app purchases,
+ads, and Play Pass out when they do not apply, so `offers_in_app_purchases`,
+`contains_ads`, and `in_play_pass` are `Some(false)` in that case. An empty
+vector represents an available collection with no elements.
 
 ### `Money`
 

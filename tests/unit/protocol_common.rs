@@ -116,6 +116,96 @@ fn card_without_media_and_labels_is_still_read() {
     assert_eq!(app.video_url, None);
 }
 
+/// An offer at 75 percent off, as records and cards hold it.
+fn sale_offer() -> serde_json::Value {
+    let mut offer = serde_json::json!([
+        null,
+        [
+            [500_000, "USD", "$0.50"],
+            [1_990_000, "USD", "$1.99"],
+            null,
+            [75, null, null, "75% off"]
+        ]
+    ]);
+    let ends = serde_json::json!([[1_800_000_000], "Sale ends in 5 days"]);
+    set_path(&mut offer, &[14], ends);
+    offer
+}
+
+#[test]
+fn reads_a_running_sale_from_records_and_cards() {
+    let mut record = app_root();
+    set_path(&mut record, &[57, 0, 0, 0, 0], sale_offer());
+    let mut card = search_card("com.example.app", "Example App");
+    set_path(&mut card, &[0, 8], sale_offer());
+    for app in [
+        record_overview(&record, app_id()).unwrap(),
+        card_overview(&card).unwrap(),
+    ] {
+        assert_eq!(app.price.unwrap().micros, 500_000);
+        assert_eq!(app.is_free, Some(false));
+        let sale = app.sale.unwrap();
+        assert_eq!(sale.original_price.formatted.as_deref(), Some("$1.99"));
+        assert_eq!(sale.discount_percent, Some(75));
+        assert_eq!(sale.ends.unwrap().as_second(), 1_800_000_000);
+    }
+}
+
+#[test]
+fn a_paid_application_at_full_discount_is_free_for_now() {
+    let mut offer = sale_offer();
+    set_path(&mut offer, &[1, 0], serde_json::json!([0, "USD", ""]));
+    set_path(&mut offer, &[1, 3, 0], serde_json::json!(100));
+    let mut record = app_root();
+    set_path(&mut record, &[57, 0, 0, 0, 0], offer.clone());
+    let mut card = search_card("com.example.app", "Example App");
+    set_path(&mut card, &[0, 8], offer);
+    for app in [
+        record_overview(&record, app_id()).unwrap(),
+        card_overview(&card).unwrap(),
+    ] {
+        assert_eq!(app.is_free, Some(true));
+        let sale = app.sale.unwrap();
+        assert_eq!(sale.original_price.micros, 1_990_000);
+        assert_eq!(sale.discount_percent, Some(100));
+    }
+}
+
+#[test]
+fn an_offer_without_an_original_price_is_no_sale() {
+    let app = record_overview(&app_root(), app_id()).unwrap();
+    assert_eq!(app.price.unwrap().micros, 1_990_000);
+    assert_eq!(app.sale, None);
+
+    let mut record = app_root();
+    set_path(&mut record, &[57], serde_json::Value::Null);
+    let app = record_overview(&record, app_id()).unwrap();
+    assert_eq!((app.price, app.is_free, app.sale), (None, None, None));
+}
+
+#[test]
+fn reads_in_app_prices_and_play_pass_from_records_and_cards() {
+    let range = Some("$0.99 - $9.99 per item");
+    let mut record = app_root();
+    let app = record_overview(&record, app_id()).unwrap();
+    assert_eq!(app.in_app_price_range.as_deref(), range);
+    assert_eq!(app.in_play_pass, Some(true));
+    // The form for an application in pre-registration, without prices yet.
+    set_path(&mut record, &[19], serde_json::json!([null, [true]]));
+    set_path(&mut record, &[94], serde_json::Value::Null);
+    let app = record_overview(&record, app_id()).unwrap();
+    assert_eq!(app.in_app_price_range, None);
+    assert_eq!(app.in_play_pass, Some(false));
+
+    let mut card = search_card("com.example.app", "Example App");
+    let app = card_overview(&card).unwrap();
+    assert_eq!(app.in_app_price_range.as_deref(), range);
+    assert_eq!(app.in_play_pass, Some(false));
+    let badge = serde_json::json!([[["playpass_family", 39]]]);
+    set_path(&mut card, &[0, 33], badge);
+    assert_eq!(card_overview(&card).unwrap().in_play_pass, Some(true));
+}
+
 fn app_id() -> AppId {
     AppId::new("com.example.app").unwrap()
 }

@@ -58,7 +58,9 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[57, 0, 0, 0, 0, 1, 0, 1], json!("USD"));
     set_path(&mut root, &[57, 0, 0, 0, 0, 1, 0, 2], json!("$1.99"));
     set_path(&mut root, &[18, 0], json!(2));
-    set_path(&mut root, &[19, 0], json!(0));
+    set_path(&mut root, &[19, 0], json!("$0.99 - $9.99 per item"));
+    set_path(&mut root, &[48, 0], json!("Contains ads"));
+    set_path(&mut root, &[94, 0, 0, 0, 0], json!("playpass_family"));
     set_path(&mut root, &[140, 1, 1, 0, 0, 1], json!("7.0"));
     set_path(&mut root, &[140, 0, 0, 0], json!("1.0.0"));
     set_path(&mut root, &[68, 0], json!("Example Developer"));
@@ -181,6 +183,7 @@ pub(crate) fn current_search_card(app_id: &str, title: &str, description: &str) 
         json!("https://example.invalid/video"),
     );
     set_path(&mut card, &[15], json!("1,000+"));
+    set_path(&mut card, &[29, 0], json!("$0.99 - $9.99 per item"));
     set_path(
         &mut card,
         &[22],
