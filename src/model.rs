@@ -257,9 +257,6 @@ string_enum!(Category {
 });
 
 /// Optional child age range for list requests.
-///
-/// The current Google Play `vyAe2` top-charts RPC ignores the `age` query
-/// parameter, so this filter is sent on a best-effort basis.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgeRange {
@@ -267,16 +264,16 @@ pub enum AgeRange {
     FiveAndUnder,
     /// Content intended for children aged six through eight.
     SixToEight,
-    /// Content intended for children aged nine and older.
+    /// Content intended for children aged nine through twelve.
     NineAndUp,
 }
 
 impl AgeRange {
-    pub(crate) const fn as_str(self) -> &'static str {
+    pub(crate) const fn wire_value(self) -> u8 {
         match self {
-            Self::FiveAndUnder => "AGE_RANGE1",
-            Self::SixToEight => "AGE_RANGE2",
-            Self::NineAndUp => "AGE_RANGE3",
+            Self::FiveAndUnder => 2,
+            Self::SixToEight => 3,
+            Self::NineAndUp => 4,
         }
     }
 }

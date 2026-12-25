@@ -99,15 +99,15 @@ impl ListQuery {
             locale: None,
         }
     }
-    /// Restricts family content to an age range.
-    ///
-    /// The current Google Play `vyAe2` top-charts RPC ignores the `age` query
-    /// parameter, so this filter is sent on a best-effort basis.
+    /// Restricts the chart to applications for children of an age range.
     pub fn age(mut self, age: AgeRange) -> Self {
         self.age = Some(age);
         self
     }
     /// Sets the maximum number of results requested.
+    ///
+    /// Google Play charts hold at most 200 applications, and many are shorter,
+    /// so a larger limit has no effect.
     pub fn limit(mut self, limit: usize) -> Self {
         self.limit = limit;
         self

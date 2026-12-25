@@ -335,6 +335,24 @@ pub(crate) fn rpc(id: &str, inner: Value) -> String {
     serde_json::to_string(&json!([["wrb.fr", id, body, null]])).expect("fixture envelope")
 }
 
+/// Decodes the calls of a batchexecute request into `(rpc id, arguments)`.
+pub(crate) fn rpc_calls(request: &crate::transport::HttpRequest) -> Vec<(String, Value)> {
+    let form = request.form.as_ref().expect("RPC form");
+    let envelope: Value = serde_json::from_str(&form[0].1).expect("RPC envelope");
+    envelope[0]
+        .as_array()
+        .expect("RPC rows")
+        .iter()
+        .map(|row| {
+            let arguments = row[1].as_str().expect("RPC arguments");
+            (
+                row[0].as_str().expect("RPC id").to_owned(),
+                serde_json::from_str(arguments).expect("RPC argument JSON"),
+            )
+        })
+        .collect()
+}
+
 pub(crate) fn html_data(key: &str, value: &Value) -> String {
     format!(
         "<html><script>AF_initDataCallback({{key: '{key}', hash: 'fixture', data:{}, sideChannel: {{}}}});</script></html>",

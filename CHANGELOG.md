@@ -35,6 +35,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 - **Breaking:** `description` and `description_html` move from `AppDetails` to
   `AppOverview`, so search and collection results carry them too, in the
   language of the developer. The JSON form of `AppDetails` does not change.
+- The age range of a collection request takes effect. It was sent in a place
+  that Google ignores.
+- Document that a chart holds at most 200 applications.
 
 ## [0.2.0] - 2026-12-25
 
