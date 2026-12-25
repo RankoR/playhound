@@ -217,3 +217,108 @@ fn sitemap_accepts_only_published_files() {
     let foreign = "https://example.invalid/sitemaps/example.xml.gz";
     assert!(Cli::try_parse_from(["playhound", "sitemap", foreign]).is_err());
 }
+
+/// Accepts some bytes and then fails, like a pipe without a reader.
+struct Closing {
+    capacity: usize,
+    written: Vec<u8>,
+    error: io::ErrorKind,
+}
+
+impl Write for &mut Closing {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        let free = self.capacity - self.written.len();
+        if free == 0 {
+            return Err(self.error.into());
+        }
+        let count = free.min(bytes.len());
+        self.written.extend(&bytes[..count]);
+        Ok(count)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn a_closed_pipe_ends_the_output_without_an_error() {
+    let values = vec!["example".to_owned(); 100_000];
+    let mut pipe = Closing {
+        capacity: 20,
+        written: Vec::new(),
+        error: io::ErrorKind::BrokenPipe,
+    };
+    print_to(&mut pipe, |out| suggestions_human(out, &values));
+    assert_eq!(pipe.written, b"example\nexample\nexam");
+}
+
+#[test]
+#[should_panic(expected = "failed to write the output")]
+fn another_output_failure_is_not_hidden() {
+    let mut full = Closing {
+        capacity: 0,
+        written: Vec::new(),
+        error: io::ErrorKind::StorageFull,
+    };
+    print_to(&mut full, |out| writeln!(out, "example"));
+}
+
+#[test]
+fn an_error_that_nobody_reads_is_not_a_panic() {
+    let error = playhound::AppId::new("not an id").unwrap_err();
+    for json_output in [false, true] {
+        let mut pipe = Closing {
+            capacity: 6,
+            written: Vec::new(),
+            error: io::ErrorKind::BrokenPipe,
+        };
+        print_error(&mut pipe, &error, json_output);
+        let start: &[u8] = if json_output { b"{\"erro" } else { b"error:" };
+        assert_eq!(pipe.written, start);
+    }
+}
+
+#[test]
+fn a_device_line_has_integrations_only_when_there_are_some() {
+    let details = |device: &str, score: Value, integrations: Value| {
+        json!({
+            "device": device, "score": score, "ratings": null, "reviews": null,
+            "histogram": null, "screenshot_urls": ["https://example.invalid/1"],
+            "integrations": integrations
+        })
+    };
+    let names = json!([
+        {"kind": "android_auto", "name": "Example one"},
+        {"kind": "widgets", "name": "Example two"}
+    ]);
+    let devices = json!([
+        details("phone", json!(4.5), names),
+        details("chromebook", Value::Null, json!([]))
+    ]);
+    let mut text = Vec::new();
+    devices_human(
+        &mut text,
+        &serde_json::from_value::<Vec<_>>(devices).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        String::from_utf8(text).unwrap(),
+        "Phone:       4.50, screenshots: 1, Example one, Example two\n\
+         Chromebook:  no rating, screenshots: 1\n"
+    );
+}
+
+#[test]
+fn a_report_names_the_failed_checks() {
+    let report = json!({
+        "app": {"ok": true, "value": null},
+        "search": {"ok": false, "error": "Example failure"}
+    });
+    let mut text = Vec::new();
+    report_human(&mut text, report.as_object().unwrap()).unwrap();
+    assert_eq!(
+        String::from_utf8(text).unwrap(),
+        "app            OK\nsearch         FAILED\n               Example failure\n"
+    );
+}
