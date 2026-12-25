@@ -1652,6 +1652,15 @@ Tests never contact Google Play or any other network service.
   identities.
 - Every test body lives in a separate file under `tests/`.
 
+A separate scheduled workflow, not a test, asks Google Play once a day. It looks
+for fields that moved, calls that Google refuses, and website pages that
+changed. It asks from one place and for a small sample, so a green run does not
+prove that every application, country, and language works. A confirmed break
+appears in an open
+[issue with the label `live-check`](https://github.com/RankoR/playhound/issues?q=is%3Aissue+label%3Alive-check);
+each run has the full report in its
+[summary](https://github.com/RankoR/playhound/actions/workflows/live-check.yml).
+
 Run the full suite:
 
 ```console
