@@ -1377,7 +1377,12 @@ dependencies = [
 name = "playhound-xtask"
 version = "0.0.0"
 dependencies = [
+ "playhound",
+ "serde",
  "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
  "url",
 ]
 
