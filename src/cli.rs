@@ -2,8 +2,8 @@ use std::{num::NonZeroU32, process::ExitCode, time::Duration};
 
 use clap::{Args, Parser, Subcommand};
 use playhound::{
-    AgeRange, Category, Client, Collection, Error, ErrorKind, ListQuery, Locale, PriceFilter,
-    Proxy, RetryPolicy, ReviewQuery, ReviewSort, SearchQuery,
+    AgeRange, Availability, Category, Client, Collection, Error, ErrorKind, ListQuery, Locale,
+    PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSort, SearchQuery,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -336,6 +336,12 @@ fn app_human(app: &playhound::AppDetails) {
     }
     if let Some(installs) = &app.installs_text {
         println!("Installs:  {installs}");
+    }
+    match app.availability {
+        Some(Availability::PreRegistration) => println!("Status:    pre-registration"),
+        Some(Availability::Unavailable) => println!("Status:    not available in this country"),
+        Some(Availability::Available) => {}
+        _ => println!("Status:    unknown"),
     }
     if let Some(version) = &app.version {
         println!("Version:   {version}");

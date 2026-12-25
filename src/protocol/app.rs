@@ -1,5 +1,5 @@
 use crate::{
-    AppDetails, AppId, AppOverview, Error, Money, RatingHistogram, Result, parser,
+    AppDetails, AppId, AppOverview, Availability, Error, Money, RatingHistogram, Result, parser,
     protocol::common::{description_html, developer_id, money, store_url},
 };
 
@@ -54,6 +54,8 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         .filter_map(|item| parser::url(item, &[3, 2]))
         .collect();
 
+    let availability = availability(root);
+
     Ok(AppDetails {
         overview,
         installs_text: parser::text(root, &[13, 0]),
@@ -62,7 +64,8 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         ratings: parser::unsigned(root, &[51, 2, 1]),
         reviews: parser::unsigned(root, &[51, 3, 1]),
         histogram: histogram(root),
-        available: available(root),
+        available: availability.map(|status| status == Availability::Available),
+        availability,
         offers_in_app_purchases: offers_in_app_purchases(root),
         android_version: parser::nonempty_text(root, &[140, 1, 1, 0, 0, 1]),
         developer_email: parser::text(root, &[69, 1, 0]),
@@ -84,12 +87,16 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
     })
 }
 
-fn available(root: &serde_json::Value) -> Option<bool> {
-    parser::boolean(root, &[18, 0]).or_else(|| {
-        parser::at(root, &[18])
-            .and_then(serde_json::Value::as_array)
-            .map(|items| !items.is_empty())
-    })
+fn availability(root: &serde_json::Value) -> Option<Availability> {
+    let status = parser::at(root, &[18])?.as_array()?;
+    if status.is_empty() {
+        return Some(Availability::Unavailable);
+    }
+    match parser::unsigned(root, &[18, 0])? {
+        1 => Some(Availability::PreRegistration),
+        2 => Some(Availability::Available),
+        _ => None,
+    }
 }
 
 fn offers_in_app_purchases(root: &serde_json::Value) -> Option<bool> {

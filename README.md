@@ -626,7 +626,7 @@ metadata:
 
 - install text and min/max install counts;
 - rating/review counts and star histogram;
-- availability and in-app-purchase declaration;
+- availability, including pre-registration, and in-app-purchase declaration;
 - required Android version;
 - developer email, website, address, and privacy policy;
 - genre and genre ID;
@@ -640,10 +640,12 @@ metadata:
 and the install counts are global.
 
 Optional fields are `None` when Google omits them. `available` is `Some(false)`
-when a listing explicitly indicates unavailability. Google leaves the
-in-app-purchase field out when a listing declares none, so
-`offers_in_app_purchases` is `Some(false)` in that case. An empty vector
-represents an available collection with no elements.
+when the application cannot be installed in the requested country, either
+because it is not offered there or because it is still in pre-registration;
+`availability` tells the two apart. Both are `None` when Google sends a status
+that this version does not know. Google leaves the in-app-purchase field out
+when a listing declares none, so `offers_in_app_purchases` is `Some(false)` in
+that case. An empty vector represents an available collection with no elements.
 
 ### `Money`
 

@@ -57,7 +57,7 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[57, 0, 0, 0, 0, 1, 0, 0], json!(1_990_000));
     set_path(&mut root, &[57, 0, 0, 0, 0, 1, 0, 1], json!("USD"));
     set_path(&mut root, &[57, 0, 0, 0, 0, 1, 0, 2], json!("$1.99"));
-    set_path(&mut root, &[18, 0], json!(1));
+    set_path(&mut root, &[18, 0], json!(2));
     set_path(&mut root, &[19, 0], json!(0));
     set_path(&mut root, &[140, 1, 1, 0, 0, 1], json!("7.0"));
     set_path(&mut root, &[140, 0, 0, 0], json!("1.0.0"));

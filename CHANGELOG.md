@@ -39,6 +39,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - The age range of a collection request takes effect. It was sent in a place
   that Google ignores.
 - Document that a chart holds at most 200 applications.
+- `AppDetails::availability` tells pre-registration apart from available and
+  unavailable applications. **Breaking:** `available` is `Some(false)` for an
+  application in pre-registration, which cannot be installed yet, and `None`
+  for a status that PlayHound does not know.
 - Add the `TopNewFree`, `TopNewPaid`, and `Trending` collections, six
   `FAMILY_*` categories, and the Android Auto category.
 - A search or collection answer in which no entry can be read is an
