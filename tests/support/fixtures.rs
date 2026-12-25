@@ -110,7 +110,22 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[145, 0, 1, 0], json!(1_600_000_000));
     set_path(&mut root, &[144, 1, 1], json!("Example changes"));
     set_path(&mut root, &[160, 0], data_safety_declaration());
+    set_path(&mut root, &[74, 2], permission_groups());
     root
+}
+
+/// Known groups, the group for other permissions, and permissions without a group.
+pub(crate) fn permission_groups() -> Value {
+    json!([
+        [[
+            "Location",
+            null,
+            [[null, "approximate location"], [null, "precise location"]],
+            ["location_on"]
+        ]],
+        [["Other", null, [[null, "full network access"]], ["quiz"]]],
+        [[null, "receive data from Internet"]]
+    ])
 }
 
 /// Every section fills one field, and the number of that field is the category.

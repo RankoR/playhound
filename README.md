@@ -738,6 +738,9 @@ metadata:
 - version and recent changes;
 - additional comments;
 - data-safety declaration;
+- permissions, in the groups that Google Play shows. Names and descriptions are
+  localized, the `key` of a group is not. Google does not send the names of the
+  Android permissions;
 - `from_web_page`, which is `true` when Google refused the details call and
   PlayHound read the page of the website instead. That page has no data-safety
   declaration.

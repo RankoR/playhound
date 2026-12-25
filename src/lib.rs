@@ -24,8 +24,8 @@ pub use error::{Error, ErrorKind, Result};
 pub use model::{
     AgeRange, AppCluster, AppDetails, AppId, AppOverview, Availability, Category, Collection,
     Country, DataCategory, DataPurpose, DataSafety, DataType, DeclaredData, DescriptionTranslation,
-    Developer, DeveloperReply, Language, Locale, Money, Page, PageToken, PriceFilter,
-    RatingHistogram, Review, ReviewSort, Sale,
+    Developer, DeveloperReply, Language, Locale, Money, Page, PageToken, PermissionGroup,
+    PriceFilter, RatingHistogram, Review, ReviewSort, Sale,
 };
 pub use request::{
     AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, ListQuery, ReviewQuery,

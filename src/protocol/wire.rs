@@ -18,8 +18,8 @@ fn locale_query(locale: &Locale) -> Vec<(String, String)> {
 /// Numbers of the record fields that [`super::app`] reads. An unknown number
 /// makes the storefront refuse the whole call.
 const APP_FIELDS: &[u16] = &[
-    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 73, 74, 79, 80, 95, 96, 97, 100, 101, 141, 145,
-    146, 161,
+    1, 10, 11, 13, 14, 19, 20, 49, 52, 58, 69, 70, 73, 74, 75, 79, 80, 95, 96, 97, 100, 101, 141,
+    145, 146, 161,
 ];
 
 pub(crate) fn apps_request(app_ids: &[AppId], locale: &Locale) -> HttpRequest {
@@ -41,10 +41,12 @@ pub(crate) fn apps_request(app_ids: &[AppId], locale: &Locale) -> HttpRequest {
     rpc_batch_request("Ws7gDc", &calls, locale)
 }
 
-/// Options of a details call. Google Play rejects the whole call when a field needs an option that
-/// is not sent: field 145, the recent changes, needs the option at index 22.
+/// Options of a details call. Without the one at index 22, Google Play rejects the whole call for
+/// field 145, the recent changes. Without the one at index 7, it leaves out field 75, the
+/// permissions, and reports no error.
 fn app_options() -> Value {
     let mut options = vec![Value::Null; 23];
+    options[7] = json!([null, 2]);
     options[22] = json!([1]);
     json!([options])
 }

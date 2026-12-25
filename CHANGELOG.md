@@ -79,6 +79,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   applications of a developer, and `Client::developer` and `playhound developer`,
   which read the profile of a developer with a branded page. They take the
   numeric `developer_id` of application details.
+- Add `AppDetails::permissions`, the permissions in the groups that Google Play
+  shows.
 
 ## [0.2.0] - 2026-12-25
 
