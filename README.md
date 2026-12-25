@@ -11,7 +11,7 @@ provides:
 - an optional native blocking client;
 - a command-line interface;
 - application details, search, collections, similar applications, developers,
-  reviews, and suggestions;
+  promotions, reviews, and suggestions;
 - HTTP, HTTPS, SOCKS5, and SOCKS5h proxy support;
 - localized requests, throttling, bounded retries, and response-size limits;
 - Serde-compatible public models and structured errors.
@@ -54,6 +54,7 @@ all applicable terms and laws.
 | Similar applications | `Client::similar` | `playhound similar` | `Vec<AppOverview>` |
 | Applications of a developer | `Client::developer_apps` | `playhound developer-apps` | `Vec<AppOverview>` |
 | Developer profile | `Client::developer` | `playhound developer` | `Option<Developer>` |
+| Promotions | `Client::promotion` | `playhound promotion` | `Vec<AppOverview>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | One review | `Client::review` | `playhound review` | `Review` |
 | Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
@@ -424,6 +425,54 @@ A developer name is not an ID and fails validation. Search and collection
 results hold only the name; get the ID from the details of one of the
 applications, or list the others at once with `AppCluster::SameDeveloper`. With
 nothing but the exact name, search for `pub:<name>`.
+
+### Promotions
+
+A promotion is a list of applications that Google puts together for the
+storefront, for example the games in pre-registration. The top charts are
+[collections](#collections).
+
+```rust
+use playhound::{Client, Promotion, PromotionQuery};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let apps = client
+    .promotion(PromotionQuery::new(Promotion::PreRegistrationGames).limit(100))
+    .await?;
+# Ok(())
+# }
+```
+
+| Rust value | CLI value | Content |
+| --- | --- | --- |
+| `Promotion::PreRegistrationGames` | `pre-registration-games` | Games in pre-registration |
+| `Promotion::EarlyAccessGames` | `early-access-games` | Games in early access |
+| `Promotion::TabletApps` | `tablet-apps` | Applications for tablets |
+| `Promotion::ChromebookApps` | `chromebook-apps` | Applications for Chromebooks |
+| `Promotion::WatchApps` | `watch-apps` | Applications for watches |
+| `Promotion::WatchFaces` | `watch-faces` | Watch faces |
+| `Promotion::CarStreaming` | `car-streaming` | Streaming applications for cars |
+| `Promotion::TvGames` | `tv-games` | Games for TVs |
+| `Promotion::PcGames` | `pc-games` | Games for PCs |
+
+The default limit is 50. Most promotions hold between 20 and 110 applications,
+and the content depends on the country. PlayHound removes duplicates and follows
+continuation pages; a failed page is an error, not a partial result.
+
+Google does not document the identifiers behind these values and can drop or
+rename them at any time. An unknown identifier gives an empty list, not an
+error, so treat an empty list as a sign that the identifier may be gone. The
+website uses the same identifiers in links of the form
+`https://play.google.com/store/apps/collection/<ID>`, and any of them can be
+passed as a custom value:
+
+```rust
+let promotion: playhound::Promotion = "promotion_example".parse()?;
+# Ok::<(), playhound::Error>(())
+```
+
+Promotions of books and films are always empty.
 
 ### Reviews
 
@@ -878,14 +927,13 @@ marked `#[non_exhaustive]` so fields and variants can be added compatibly.
 
 ### `AppOverview`
 
-Search and collection results contain:
+Search, collection, and promotion results contain:
 
 - validated `app_id`;
 - localized `title`;
 - canonical `store_url`;
 - optional icon, developer, and numeric developer ID (`developer_id` is `None`
-  for collection and search results because Google omits it from cards;
-  `AppDetails` has it);
+  here because Google omits it from result cards; `AppDetails` has it);
 - optional numeric and localized score;
 - optional exact `Money`;
 - optional free/paid determination for the current price, and the running `Sale`
@@ -1235,6 +1283,18 @@ playhound developer-apps [--limit <N>] <DEVELOPER_ID>
 default limit is 20. With `--json`, `developer` prints a `Developer` object, or
 `null` for a developer without a profile, and `developer-apps` prints an array
 of `AppOverview` objects.
+
+### Promotions
+
+```console
+playhound promotion [--limit <N>] <PROMOTION>
+playhound promotion pre-registration-games
+playhound promotion --limit 100 --json early-access-games
+```
+
+`<PROMOTION>` is a CLI value from the [table of promotions](#promotions) or an
+identifier of Google Play, which starts with `promotion_`. The default limit is
+50. JSON output is an array of `AppOverview` objects.
 
 ### Reviews
 

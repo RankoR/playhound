@@ -4,15 +4,15 @@ use serde_json::Value;
 
 use crate::{
     AppId, AppOverview, Error, Page, PageToken, Result, parser,
-    protocol::common::{card_overviews, hero_overview, lacks_sections},
+    protocol::common::{card_overviews, drop_appended_header, hero_overview, lacks_sections},
 };
 
-pub(crate) type SearchPage = Page<AppOverview>;
+type SearchPage = Page<AppOverview>;
 
 /// Parses the answer of the search call.
 pub(crate) fn parse_search(input: &str) -> Result<SearchPage> {
     let data = parser::parse_rpc_response(input, "lGYRle", "search")?;
-    if lacks_sections(&data) {
+    if lacks_sections(&data, 0) {
         return Ok(SearchPage {
             items: Vec::new(),
             next_page_token: None,
@@ -66,13 +66,7 @@ impl Results {
             return false;
         };
         for mut app in apps {
-            // Google appends the header image to the screenshots of a search
-            // card. A developer may also use it as a real screenshot.
-            if app.header_image_url.is_some()
-                && app.screenshot_urls.last() == app.header_image_url.as_ref()
-            {
-                app.screenshot_urls.pop();
-            }
+            drop_appended_header(&mut app);
             self.add(app);
         }
         true

@@ -1,6 +1,6 @@
 use crate::{
     AgeRange, AppCluster, AppId, Category, Collection, DeviceType, Locale, PageToken, PriceFilter,
-    ReviewSentiment, ReviewSort,
+    Promotion, ReviewSentiment, ReviewSort,
 };
 
 /// Request for complete application details.
@@ -604,6 +604,40 @@ impl HomeQuery {
 impl Default for HomeQuery {
     fn default() -> Self {
         Self::new(Category::Application)
+    }
+}
+
+/// Request for the applications of a promotion.
+#[must_use = "a query has no effect until passed to a client"]
+#[derive(Clone, Debug)]
+pub struct PromotionQuery {
+    pub(crate) promotion: Promotion,
+    pub(crate) limit: usize,
+    pub(crate) locale: Option<Locale>,
+}
+impl PromotionQuery {
+    /// Creates a request with a default limit of 50.
+    pub fn new(promotion: Promotion) -> Self {
+        Self {
+            promotion,
+            limit: 50,
+            locale: None,
+        }
+    }
+    /// Sets the maximum number of results, following continuation pages as needed.
+    pub fn limit(mut self, limit: usize) -> Self {
+        self.limit = limit;
+        self
+    }
+    /// Overrides the client locale.
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = Some(locale);
+        self
+    }
+}
+impl From<Promotion> for PromotionQuery {
+    fn from(value: Promotion) -> Self {
+        Self::new(value)
     }
 }
 

@@ -342,7 +342,7 @@ pub(crate) fn home_request(
     )
 }
 
-fn rpc_request(
+pub(super) fn rpc_request(
     rpc_id: &str,
     inner: &Value,
     locale: &Locale,

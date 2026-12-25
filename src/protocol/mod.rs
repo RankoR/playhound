@@ -8,6 +8,7 @@ mod developer;
 mod home;
 mod list;
 mod permissions;
+mod promotion;
 mod review_history;
 mod reviews;
 mod search;
@@ -22,6 +23,9 @@ pub(crate) use clusters::{parse_cluster_page, parse_developer_apps, parse_simila
 pub(crate) use developer::parse_developer;
 pub(crate) use home::{home_rpc_id, parse_home};
 pub(crate) use list::parse_list;
+pub(crate) use promotion::{
+    parse_promotion, parse_promotion_page, promotion_page_request, promotion_request,
+};
 pub(crate) use review_history::{parse_review, parse_review_history};
 pub(crate) use reviews::parse_reviews;
 pub(crate) use search::{parse_search, parse_search_html, parse_search_page};

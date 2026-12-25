@@ -1,10 +1,11 @@
 use super::*;
 use crate::{
+    Promotion,
     test_support::fixtures::{
         app_root, app_rpc, apps_rpc, categories_rpc, cluster, cluster_page_rpc,
         current_search_html, developer_apps_rpc, developer_record, developer_rpc, home_row,
-        home_rpc, rejected_rpc, robots_txt, search_card, search_page_rpc, search_rpc, similar_rpc,
-        sitemap_index_xml, sitemap_xml,
+        home_rpc, promotion_page_rpc, promotion_rpc, rejected_rpc, robots_txt, search_card,
+        search_page_rpc, search_rpc, similar_rpc, sitemap_index_xml, sitemap_xml,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -165,6 +166,30 @@ async fn a_developer_name_is_not_an_id() {
     assert!(transport.requests.lock().unwrap().is_empty());
 }
 
+#[tokio::test]
+async fn promotion_paginates_in_the_requested_locale() {
+    let transport = FakeTransport::new([
+        ok(promotion_rpc(
+            vec![search_card("com.example.one", "First")],
+            Some("NEXT"),
+        )),
+        ok(promotion_page_rpc(
+            vec![search_card("com.example.two", "Second")],
+            None,
+        )),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let request =
+        PromotionQuery::new(Promotion::EarlyAccessGames).locale(Locale::new("de", "at").unwrap());
+    let apps = client.promotion(request).await.unwrap();
+    assert_eq!(apps[1].title, "Second");
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in requests.iter() {
+        assert!(request.query.contains(&("gl".into(), "at".into())));
+    }
+}
+
 #[test]
 fn operation_futures_can_be_spawned() {
     fn assert_send<T: Send>(_: &T) {}
@@ -176,6 +201,7 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.developer_apps("1000000000000000001"));
     assert_send(&client.review("com.example.app", "example-id"));
     assert_send(&client.review_history("com.example.app", "example-id"));
+    assert_send(&client.promotion(Promotion::EarlyAccessGames));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
     assert_send(&client.sitemap_index());
     assert_send(&client.home(HomeQuery::default()));
@@ -214,6 +240,14 @@ async fn invalid_input_never_reaches_transport() {
             crate::ErrorKind::InvalidInput
         );
     }
+    assert_eq!(
+        client
+            .promotion(PromotionQuery::new(Promotion::EarlyAccessGames).limit(0))
+            .await
+            .unwrap_err()
+            .kind(),
+        crate::ErrorKind::InvalidInput
+    );
     assert!(transport.requests.lock().unwrap().is_empty());
 }
 
