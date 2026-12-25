@@ -15,6 +15,8 @@ pub enum Test {
     Present,
     /// A number in this range, ends included.
     Between(f64, f64),
+    /// This number or a higher one.
+    AtLeast(f64),
     /// This exact text.
     Is(&'static str),
     /// A text with this part.
@@ -103,6 +105,7 @@ fn passes(record: &Value, rule: &Rule) -> bool {
             Test::Between(low, high) => value
                 .as_f64()
                 .is_some_and(|number| (low..=high).contains(&number)),
+            Test::AtLeast(low) => value.as_f64().is_some_and(|number| number >= low),
             Test::Is(text) => value.as_str() == Some(text),
             Test::Contains(part) => value.as_str().is_some_and(|text| text.contains(part)),
             Test::NotAbove(other) => values(record, other)
@@ -118,6 +121,7 @@ fn wanted(rule: &Rule) -> String {
     match rule.test {
         Test::Present => format!("`{path}`"),
         Test::Between(low, high) => format!("`{path}` from {low} to {high}"),
+        Test::AtLeast(low) => format!("`{path}` of at least {low}"),
         Test::Is(text) => format!("`{path}` = `{text}`"),
         Test::Contains(part) => format!("`{path}` with `{part}`"),
         Test::NotAbove(other) => format!("`{path}` not above `{other}`"),

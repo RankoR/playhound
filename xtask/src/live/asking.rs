@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use playhound::{AppDetails, AppId, Error, Result as StoreResult};
+use playhound::{AppDetails, AppId, Client, Error, Result as StoreResult};
 use serde_json::Value;
 
 use super::{
@@ -15,12 +15,12 @@ use super::{
 
 /// Longest time for one check.
 pub const CHECK_LIMIT: Duration = Duration::from_secs(30 * 60);
-/// Longest time for the question whether Google still answers.
+/// Longest time for each of the two calls that ask whether Google still answers.
 pub const CONTROL_LIMIT: Duration = Duration::from_secs(5 * 60);
 /// Good answers after which [`ask_lists`] needs no more subjects.
 const ENOUGH: usize = 3;
 /// Applications in one details request of the library.
-pub const BATCH: usize = 50;
+pub const BATCH: usize = Client::APPS_PER_REQUEST;
 /// Share of the applications that must have details at all. Some of a chart can
 /// be gone a moment later.
 const MIN_ANSWERED: usize = 90;
@@ -36,8 +36,9 @@ pub enum Stop {
     Obstacle(Obstacle),
 }
 
-/// A value, or the reason why the check has to end.
-pub type Checked<T = Vec<Break>> = Result<T, Stop>;
+/// A value, or the reason why the check has to end. A check itself has no value:
+/// it adds what it finds to a list that outlives it.
+pub type Checked<T = ()> = Result<T, Stop>;
 
 /// Decides what an error means.
 #[must_use]
@@ -269,16 +270,27 @@ pub async fn limited(check: impl Future<Output = Checked>) -> Checked {
         .unwrap_or(Err(Stop::Obstacle(Obstacle::TooSlow)))
 }
 
-/// Puts the end of a check and the warnings during it together.
+/// Puts the end of a check, the breaks that it found, and the warnings during it
+/// together.
+///
+/// Breaks from before an obstacle count, because Google answered these requests.
+/// The warnings do not: the obstacle can be behind them too.
 #[must_use]
-pub fn finish(check: &str, end: Checked, warnings: &Seen) -> CheckResult {
+pub fn finish(check: &str, end: Checked, found: Vec<Break>, warnings: &Seen) -> CheckResult {
     // A check that came to its end has judged the fallback itself.
     let is_early = end.is_err();
-    let (mut breaks, obstacle) = match end {
-        Ok(breaks) => ([breaks, warnings.breaks(check)].concat(), None),
-        Err(Stop::Break(problem)) => ([vec![problem], warnings.breaks(check)].concat(), None),
-        Err(Stop::Obstacle(obstacle)) => (Vec::new(), Some(obstacle)),
+    let mut breaks = found;
+    let obstacle = match end {
+        Ok(()) => None,
+        Err(Stop::Break(problem)) => {
+            breaks.push(problem);
+            None
+        }
+        Err(Stop::Obstacle(obstacle)) => Some(obstacle),
     };
+    if obstacle.is_none() {
+        breaks.extend(warnings.breaks(check));
+    }
     let broken_call = warnings.broken_call(check);
     if is_early && !broken_call.iter().all(|call| breaks.contains(call)) {
         breaks.extend(broken_call);

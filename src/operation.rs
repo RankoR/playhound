@@ -10,6 +10,8 @@ mod review_history;
 mod search;
 mod sitemaps;
 
+#[cfg(feature = "unstable-live-check")]
+pub(crate) use apps::APPS_PER_REQUEST;
 pub(crate) use apps::AppsOperation;
 pub(crate) use clusters::{ClusterOperation, ClusterSource};
 pub(crate) use events::EventsOperation;

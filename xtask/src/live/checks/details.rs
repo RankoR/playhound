@@ -30,7 +30,7 @@ impl Checks {
         .await
     }
 
-    pub(super) async fn apps(&mut self, check: &str) -> Checked {
+    pub(super) async fn apps(&mut self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let app_ids = self.subjects.charts.app_ids();
         // The check of the charts reports it when they are gone.
         needs((app_ids.len() >= BATCH).then_some(()), "list")?;
@@ -40,11 +40,12 @@ impl Checks {
         let details = self.subjects.details.insert(details);
         if let Some(fallback) = fallback {
             // Fields that the page lacks are no news then.
-            return Ok(vec![fallback]);
+            problems.push(fallback);
+            return Ok(());
         }
 
         let charts = &self.subjects.charts;
-        let mut problems = judge(check, &records(&*details), 1, rules::DETAILS);
+        problems.extend(judge(check, &records(&*details), 1, rules::DETAILS));
         let paid = details
             .iter()
             .filter(|app| charts.is_in_paid(&app.overview.app_id));
@@ -60,12 +61,13 @@ impl Checks {
                 problems.extend(judge(check, &records, 1, rules));
             }
         }
-        Ok(problems)
+        Ok(())
     }
 
     /// Checks fields that few applications have, on applications that have them.
     async fn group(
         &self,
+        problems: &mut Vec<Break>,
         check: &str,
         source: &'static str,
         apps: Option<&[AppOverview]>,
@@ -75,72 +77,114 @@ impl Checks {
         needs(self.subjects.details_work.then_some(()), "apps")?;
         let app_ids = choose(check, &group(needs(apps, source)?), BATCH, 0)?;
         let (details, fallback) = self.details(check, &app_ids, locale).await?;
-        Ok(fallback.map_or_else(
-            || judge(check, &records(details), 1, rules),
-            |fallback| vec![fallback],
-        ))
+        match fallback {
+            Some(fallback) => problems.push(fallback),
+            None => problems.extend(judge(check, &records(details), 1, rules)),
+        }
+        Ok(())
     }
 
-    pub(super) async fn apps_sale(&self, check: &str) -> Checked {
+    pub(super) async fn apps_sale(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let apps = self.subjects.charts.on_sale();
         let (apps, locale) = (apps.as_deref(), Locale::default());
-        self.group(check, "list", apps, &locale, rules::SALES).await
+        self.group(problems, check, "list", apps, &locale, rules::SALES)
+            .await
     }
 
-    pub(super) async fn apps_kids(&self, check: &str) -> Checked {
+    pub(super) async fn apps_kids(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let apps = filled(&self.subjects.charts.kids);
-        self.group(check, "list", apps, &Locale::default(), rules::KIDS)
-            .await
+        self.group(
+            problems,
+            check,
+            "list",
+            apps,
+            &Locale::default(),
+            rules::KIDS,
+        )
+        .await
     }
 
-    pub(super) async fn apps_translated(&self, check: &str) -> Checked {
+    pub(super) async fn apps_translated(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let apps = filled(&self.subjects.charts.foreign);
-        self.group(check, "list", apps, &foreign_locale(), rules::TRANSLATED)
-            .await
+        self.group(
+            problems,
+            check,
+            "list",
+            apps,
+            &foreign_locale(),
+            rules::TRANSLATED,
+        )
+        .await
     }
 
-    pub(super) async fn apps_pre_registration(&self, check: &str) -> Checked {
+    pub(super) async fn apps_pre_registration(
+        &self,
+        problems: &mut Vec<Break>,
+        check: &str,
+    ) -> Checked {
         let promotion = Promotion::PreRegistrationGames;
-        self.promoted(check, &promotion, rules::PRE_REGISTRATION)
+        self.promoted(problems, check, &promotion, rules::PRE_REGISTRATION)
             .await
     }
 
-    pub(super) async fn apps_watch_faces(&self, check: &str) -> Checked {
-        self.promoted(check, &Promotion::WatchFaces, rules::WATCH_FACES)
+    pub(super) async fn apps_watch_faces(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
+        self.promoted(problems, check, &Promotion::WatchFaces, rules::WATCH_FACES)
             .await
     }
 
-    pub(super) async fn apps_pc_games(&self, check: &str) -> Checked {
-        self.promoted(check, &Promotion::PcGames, rules::PC_GAMES)
+    pub(super) async fn apps_pc_games(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
+        self.promoted(problems, check, &Promotion::PcGames, rules::PC_GAMES)
             .await
     }
 
-    async fn promoted(&self, check: &str, promotion: &Promotion, rules: &[Rule]) -> Checked {
+    async fn promoted(
+        &self,
+        problems: &mut Vec<Break>,
+        check: &str,
+        promotion: &Promotion,
+        rules: &[Rule],
+    ) -> Checked {
         let apps = self.subjects.promotion(promotion);
-        self.group(check, "promotion", apps, &Locale::default(), rules)
-            .await
+        self.group(
+            problems,
+            check,
+            "promotion",
+            apps,
+            &Locale::default(),
+            rules,
+        )
+        .await
     }
 
-    pub(super) async fn app(&self, check: &str, round: usize) -> Checked {
+    pub(super) async fn app(
+        &self,
+        problems: &mut Vec<Break>,
+        check: &str,
+        round: usize,
+    ) -> Checked {
         let app = &choose(check, self.known()?, 1, round)?[0];
         let app = ask(check, self.client.app(app.overview.app_id.as_str()).await)?;
-        let mut problems = judge(check, &records([app]), 1, rules::ONE_APP);
+        problems.extend(judge(check, &records([app]), 1, rules::ONE_APP));
         problems.extend(missing_app(check, self.client.app(MISSING_APP).await)?);
-        Ok(problems)
+        Ok(())
     }
 
-    pub(super) async fn app_page(&self, check: &str, round: usize) -> Checked {
+    pub(super) async fn app_page(
+        &self,
+        problems: &mut Vec<Break>,
+        check: &str,
+        round: usize,
+    ) -> Checked {
         needs(self.subjects.details_work.then_some(()), "apps")?;
-        let mut problems = Vec::new();
         let from = (self.known()?, &self.subjects.charts, round);
-        let pairs = ask_pages(check, &mut problems, from, async |app_id: &AppId| {
+        let pairs = ask_pages(check, problems, from, async |app_id: &AppId| {
             self.client.app_from_page(app_id.as_str()).await
         });
         let pairs = pairs.await?;
         problems.extend(pages::compare(check, &pairs));
         let answer = self.client.app_from_page(MISSING_APP).await;
         problems.extend(missing_app(check, answer)?);
-        Ok(problems)
+        Ok(())
     }
 }
 

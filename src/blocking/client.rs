@@ -75,6 +75,9 @@ impl ClientBuilder {
     /// Sets the shortest time between the starts of two requests, for a rate below
     /// one request per second. It also applies to retries and to the pages of one
     /// operation.
+    ///
+    /// The interval must be longer than zero and at most 365 days. Otherwise
+    /// [`build`](Self::build) returns an error.
     pub fn request_interval(mut self, interval: Duration) -> Self {
         self.config.request_interval = Some(interval);
         self

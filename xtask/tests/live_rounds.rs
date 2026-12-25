@@ -192,6 +192,21 @@ async fn a_break_with_an_obstacle_counts_and_still_stops_the_round() {
 }
 
 #[tokio::test]
+async fn a_break_before_the_obstacle_does_not_hide_a_call_without_an_answer() {
+    let both = CheckResult {
+        obstacle: Some(Obstacle::Refused(500)),
+        ..broken("x")
+    };
+    let results = vec![both.clone(), refused(), refused()];
+    let (outcome, _) = play(&["a", "b", "c"], [("a", results)]).await;
+    assert_eq!(keys(&outcome), "a.no_answer");
+    // A confirmed break says more.
+    let results = vec![both.clone(), both, refused()];
+    let (outcome, _) = play(&["a", "b", "c"], [("a", results)]).await;
+    assert_eq!(keys(&outcome), "a.x");
+}
+
+#[tokio::test]
 async fn a_rate_limit_stops_the_round_and_waits_longer() {
     let (outcome, script) = play(&["a", "b", "c"], [("b", vec![limited()])]).await;
     assert_eq!(script.calls, ["a0", "b0", "c1", "b1"]);
@@ -374,7 +389,7 @@ async fn no_pause_starts_that_would_cross_the_time_limit() {
 
 #[test]
 fn the_longest_run_fits_into_the_workflow() {
-    assert!(TIME_LIMIT + CHECK_LIMIT + CONTROL_LIMIT < Duration::from_secs(170 * 60));
+    assert!(TIME_LIMIT + CHECK_LIMIT + 2 * CONTROL_LIMIT <= Duration::from_secs(170 * 60));
 }
 
 #[tokio::test]

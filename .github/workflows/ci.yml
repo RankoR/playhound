@@ -57,7 +57,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: msrv
-      - run: cargo check --all-features --locked
+      - run: cargo check --workspace --all-features --locked
 
   package:
     name: crates.io package

@@ -152,9 +152,11 @@ pub(crate) fn card_overviews(
     let apps = cards
         .iter()
         .filter_map(|card| {
-            let app = parser::at(card, card_path).and_then(card_overview);
+            let card = parser::at(card, card_path);
+            let app = card.and_then(card_overview);
             if app.is_none() {
-                tracing::warn!(operation, "skipping card without required identity");
+                let app_id = card.and_then(|card| parser::text(card, &[0, 0]));
+                tracing::warn!(operation, app_id, "skipping card without required identity");
             }
             app
         })

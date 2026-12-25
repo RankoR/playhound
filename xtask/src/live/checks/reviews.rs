@@ -7,13 +7,22 @@ use playhound::{AppDetails, AppId, Review, ReviewQuery, ReviewSort};
 use super::Checks;
 use crate::live::{
     asking::{Checked, ask, ask_lists, ask_most, ask_part, choose, needs},
+    outcome::Break,
     rules,
     shares::{judge, records, too_few, too_small_share},
     subjects::{filled, is_paid, medium_rated, mixed, most_rated},
 };
 
+/// A word that many reviews have in every application, but far from all.
+const KEYWORD: &str = "good";
+
 impl Checks {
-    pub(super) async fn reviews(&mut self, check: &str, round: usize) -> Checked {
+    pub(super) async fn reviews(
+        &mut self,
+        problems: &mut Vec<Break>,
+        check: &str,
+        round: usize,
+    ) -> Checked {
         let free = |app: &AppDetails| !is_paid(app);
         let details = self.known()?;
         let app_id = &choose(check, &most_rated(details, free), 1, round)?[0]
@@ -21,13 +30,12 @@ impl Checks {
             .app_id;
         let query = ReviewQuery::new(app_id);
         let first = ask(check, self.client.reviews(query.clone()).await)?;
-        let mut problems = Vec::new();
         let mut reviews = first.items;
 
         let second = match first.next_page_token {
             Some(token) => {
                 let answer = self.client.reviews(query.clone().page_token(token)).await;
-                ask_part(check, "next_page", &mut problems, answer)?.map(|page| page.items)
+                ask_part(check, "next_page", problems, answer)?.map(|page| page.items)
             }
             None => Some(Vec::new()),
         };
@@ -46,7 +54,7 @@ impl Checks {
         }
 
         let answer = self.client.reviews(query.clone().score(1)).await;
-        if let Some(page) = ask_part(check, "score_filter", &mut problems, answer)? {
+        if let Some(page) = ask_part(check, "score_filter", problems, answer)? {
             let matching = page.items.iter().filter(|review| review.score == 1).count();
             let counts = (matching, page.items.len());
             problems.extend(too_small_share(
@@ -57,14 +65,23 @@ impl Checks {
                 90,
             ));
         }
-        let answer = self.client.reviews(query.keyword("good")).await;
-        if let Some(page) = ask_part(check, "keyword", &mut problems, answer)? {
+        let answer = self.client.reviews(query.keyword(KEYWORD)).await;
+        if let Some(page) = ask_part(check, "keyword", problems, answer)? {
+            // Without the filter, about one review in twenty has the word.
+            let has_word = |review: &&Review| {
+                let text = review.text.as_deref().unwrap_or_default();
+                text.to_lowercase().contains(KEYWORD)
+            };
+            let matching = page.items.iter().filter(has_word).count();
+            let counts = (matching, page.items.len());
+            let wanted = "the keyword";
+            problems.extend(too_small_share(check, "keyword_filter", wanted, counts, 50));
             let found = records(page.items);
             problems.extend(judge("reviews.keyword", &found, 1, rules::FOUND_REVIEWS));
         }
 
         let apps = choose(check, &medium_rated(details, free), 8, round)?;
-        let others = ask_most(check, "error", &mut problems, apps, async |app| {
+        let others = ask_most(check, "error", problems, apps, async |app| {
             let app_id = &app.overview.app_id;
             let query = ReviewQuery::new(app_id).sort(ReviewSort::Helpfulness);
             Ok(with_app(app_id, self.client.reviews(query).await?.items))
@@ -76,14 +93,18 @@ impl Checks {
         let judged = records(all.iter().map(|(_, review)| review));
         problems.extend(judge(check, &judged, 50, rules::REVIEWS));
         self.subjects.reviews = all;
-        Ok(problems)
+        Ok(())
     }
 
-    pub(super) async fn review(&self, check: &str, round: usize) -> Checked {
+    pub(super) async fn review(
+        &self,
+        problems: &mut Vec<Break>,
+        check: &str,
+        round: usize,
+    ) -> Checked {
         let reviews = needs(filled(&self.subjects.reviews), "reviews")?;
         let reviews = choose(check, reviews, 3, round)?;
-        let mut problems = Vec::new();
-        let answers = ask_most(check, "error", &mut problems, reviews, async |known| {
+        let answers = ask_most(check, "error", problems, reviews, async |known| {
             let (app_id, known) = known;
             let review = self.client.review(app_id, &known.id).await?;
             Ok(known.id == review.id && known.user_name == review.user_name)
@@ -94,29 +115,35 @@ impl Checks {
             let wanted = "the review of the list";
             problems.extend(too_small_share(check, "same", wanted, counts, 50));
         }
-        Ok(problems)
+        Ok(())
     }
 
-    pub(super) async fn review_history(&self, check: &str, round: usize) -> Checked {
+    pub(super) async fn review_history(
+        &self,
+        problems: &mut Vec<Break>,
+        check: &str,
+        round: usize,
+    ) -> Checked {
         let reviews = needs(filled(&self.subjects.reviews), "reviews")?;
         let edited = reviews.iter().filter(|(_, review)| review.edited);
         let edited = choose(check, &edited.collect::<Vec<_>>(), 8, round)?;
         // Google has no history for some reviews. The answer is then an error or
         // only the current version, so errors count only when nothing else came.
-        let mut problems = Vec::new();
-        let answers = ask_lists(check, "error", &mut problems, (edited, 2), async |known| {
+        let mut errors = Vec::new();
+        let answers = ask_lists(check, "error", &mut errors, (edited, 2), async |known| {
             let (app_id, review) = known;
             self.client.review_history(app_id, &review.id).await
         });
         let histories = answers.await?;
         if histories.is_empty() {
-            return Ok(problems);
+            problems.extend(errors);
+            return Ok(());
         }
         let complete = histories.iter().filter(|versions| versions.len() > 1);
-        let mut problems = Vec::from_iter(too_few(check, "versions", complete.count(), 1));
+        problems.extend(too_few(check, "versions", complete.count(), 1));
         let versions = records(histories.into_iter().flatten());
         problems.extend(judge(check, &versions, 1, rules::REVIEW_VERSIONS));
-        Ok(problems)
+        Ok(())
     }
 }
 

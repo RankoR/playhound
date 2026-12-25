@@ -39,6 +39,10 @@ if [[ "${status}" != 0 && "${status}" != 2 ]]; then
   exit 0
 fi
 if [[ ! -s "${report_file}" ]]; then
+  if [[ "${status}" == 2 ]]; then
+    echo "::error::A break is confirmed, but its report is missing. The issue stays as it is."
+    exit 1
+  fi
   echo "The report is missing. The issue stays as it is."
   exit 0
 fi

@@ -78,6 +78,9 @@ impl ClientBuilder {
     /// Sets the shortest time between the starts of two requests, for a rate below
     /// one request per second. It also applies to retries and to the pages of one
     /// operation.
+    ///
+    /// The interval must be longer than zero and at most 365 days. Otherwise
+    /// [`build`](Self::build) returns an error.
     pub fn request_interval(mut self, interval: Duration) -> Self {
         self.config.request_interval = Some(interval);
         self
@@ -175,6 +178,28 @@ impl Client {
             transport,
             rate_limiter,
         }
+    }
+
+    /// Applications in one details request of [`apps`](Self::apps).
+    #[cfg(feature = "unstable-live-check")]
+    #[doc(hidden)]
+    pub const APPS_PER_REQUEST: usize = crate::operation::APPS_PER_REQUEST;
+
+    /// Creates a client that gets its answers from a function and never contacts
+    /// Google, for offline tests of the live check.
+    ///
+    /// The function gets the path, the query, and the first value of the form. It
+    /// returns the status and the body, or `None` for an answer that never comes.
+    #[cfg(feature = "unstable-live-check")]
+    #[doc(hidden)]
+    pub fn with_answers(
+        answer: impl Fn(&str, &[(String, String)], Option<&str>) -> Option<Result<(u16, String)>>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        let transport = crate::transport::AnswerTransport(answer);
+        Self::from_parts(ClientConfig::default(), Arc::new(transport))
     }
 
     #[cfg(test)]
@@ -586,9 +611,7 @@ impl Client {
         let request = request.into();
         let app_id = validate_app_id(&request.app_id)?;
         let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
-        let mut apps = self
-            .run(AppsOperation::from_pages(vec![app_id], locale))
-            .await?;
+        let mut apps = self.run(AppsOperation::from_page(app_id, locale)).await?;
         apps.pop()
             .ok_or_else(|| Error::unexpected("app", "operation returned no result"))?
     }

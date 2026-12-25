@@ -9,7 +9,7 @@ use playhound::{
 };
 use playhound_xtask::live::{
     outcome::key_part,
-    rules::{self, CATEGORIES, UNCHECKED, category_breaks},
+    rules::{self, CATEGORIES, PARTLY_CHECKED, UNCHECKED, category_breaks},
     shares::{Rule, judge},
 };
 use serde::{Serialize, de::DeserializeOwned};
@@ -56,6 +56,9 @@ fn assert_complete<T: DeserializeOwned + Serialize>(kind: &str, record: Value, r
         .iter()
         .flat_map(|rules| rules.iter().map(|rule| rule.path.to_owned()))
         .collect::<BTreeSet<_>>();
+    for (_, path, _) in PARTLY_CHECKED.iter().filter(|(of, _, _)| *of == kind) {
+        assert!(with_rule.contains(*path), "no rule for {path} of {kind}");
+    }
     let excused = UNCHECKED
         .iter()
         .filter(|(of, _, _)| *of == kind)
@@ -204,6 +207,18 @@ fn every_field_of_a_home_row_has_a_rule() {
     assert_eq!(
         fields.collect::<BTreeSet<_>>(),
         ruled.collect::<BTreeSet<_>>()
+    );
+}
+
+#[test]
+fn every_field_of_a_category_is_known() {
+    let info = serde_json::to_value(&menu()[0]).unwrap();
+    let fields = info.as_object().unwrap().keys().map(String::as_str);
+    // `category_breaks` reads the first two. A category without a name is skipped
+    // with a warning.
+    assert_eq!(
+        fields.collect::<BTreeSet<_>>(),
+        BTreeSet::from(["category", "parent", "name"])
     );
 }
 

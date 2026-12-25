@@ -4,7 +4,7 @@
 //! result looks normal then, so the warning is the only sign.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     fmt::Debug,
     sync::{Arc, Mutex, PoisonError},
 };
@@ -33,6 +33,8 @@ struct Fields {
     message: String,
     /// Only for [`is_refused_client`]. It can hold an ID too.
     error: String,
+    /// Only to count an application once. It never leaves this module.
+    app_id: Option<String>,
 }
 
 impl Visit for Fields {
@@ -45,6 +47,7 @@ impl Visit for Fields {
             "operation" => self.operation = format!("{value:?}"),
             "message" => self.message = format!("{value:?}"),
             "error" => self.error = format!("{value:?}"),
+            "app_id" => self.app_id = Some(format!("{value:?}")),
             _ => {}
         }
     }
@@ -67,6 +70,8 @@ struct Warning {
     count: usize,
     /// How many of them came from an answer to the call and not to the client.
     broken_calls: usize,
+    /// Applications that were left out. The same one can be in several lists.
+    skipped: BTreeSet<String>,
 }
 
 impl Warning {
@@ -163,6 +168,12 @@ impl<S: Subscriber> Layer<S> for Warnings {
             message: fields.message,
             ..Warning::default()
         });
+        if let Some(app_id) = fields.app_id
+            && !warning.is_fallback()
+            && !warning.skipped.insert(app_id)
+        {
+            return;
+        }
         warning.count += 1;
         warning.broken_calls += usize::from(!is_refused_client(&fields.error));
     }

@@ -7,17 +7,17 @@ use std::{
 
 use playhound::{AppDetails, AppId, AppOverview, Promotion, Review};
 
-use super::shares::{has_value, records};
+use super::{
+    asking::BATCH,
+    shares::{has_value, records},
+};
 
 /// Applications from each chart.
 const PER_CHART: usize = 35;
-/// Applications of a group that is loaded for a few rare fields. The details of
-/// so many fit in one request.
-const PER_GROUP: usize = 50;
 
 /// Charts that the other checks take their applications from. A chart that could
 /// not be loaded is empty.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Charts {
     /// Top free applications and top free games.
     pub free: [Vec<AppOverview>; 2],
@@ -99,10 +99,10 @@ impl Subjects {
     }
 }
 
-/// Returns the first applications of a list.
+/// Returns the first applications of a list, as many as fit in one request.
 #[must_use]
 pub fn group(apps: &[AppOverview]) -> Vec<AppId> {
-    distinct(apps.iter().take(PER_GROUP))
+    distinct(apps.iter().take(BATCH))
 }
 
 fn contains<'a>(mut apps: impl Iterator<Item = &'a AppOverview>, app_id: &AppId) -> bool {
