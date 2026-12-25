@@ -1,8 +1,8 @@
 use super::*;
 use crate::{
     test_support::fixtures::{
-        app_root, app_rpc, apps_rpc, current_search_html, rejected_rpc, search_card,
-        search_page_rpc, search_rpc,
+        app_root, app_rpc, apps_rpc, cluster, cluster_page_rpc, current_search_html, rejected_rpc,
+        search_card, search_page_rpc, search_rpc, similar_rpc,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -103,12 +103,38 @@ async fn search_uses_the_search_page_when_the_call_is_refused() {
     assert_eq!(transport.requests.lock().unwrap()[1].path, "/store/search");
 }
 
+#[tokio::test]
+async fn similar_returns_the_selected_cluster_over_several_pages() {
+    let first = similar_rpc(vec![cluster(
+        Some("more_by_1000000000000000001"),
+        "/store/apps/collection/cluster?gsr=EXAMPLE",
+        &["com.example.one"],
+        Some("NEXT"),
+    )]);
+    let second = cluster_page_rpc(&["com.example.two", "com.example.three"], None);
+    let transport = FakeTransport::new([ok(first), ok(second)]);
+    let client = Client::with_test_transport(transport.clone());
+    let query = SimilarQuery::new("com.example.app")
+        .cluster(crate::AppCluster::SameDeveloper)
+        .limit(2)
+        .locale(Locale::new("de", "at").unwrap());
+    let apps = client.similar(query).await.unwrap();
+    assert_eq!(apps[1].app_id.as_str(), "com.example.two");
+    assert_eq!(apps.len(), 2);
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 2);
+    for request in requests.iter() {
+        assert!(request.query.contains(&("gl".into(), "at".into())));
+    }
+}
+
 #[test]
 fn operation_futures_can_be_spawned() {
     fn assert_send<T: Send>(_: &T) {}
     let client = Client::with_test_transport(FakeTransport::new([]));
     assert_send(&client.search("example"));
     assert_send(&client.app("com.example.app"));
+    assert_send(&client.similar("com.example.app"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
 }
 
@@ -136,6 +162,15 @@ async fn invalid_input_never_reaches_transport() {
             .kind(),
         crate::ErrorKind::InvalidInput
     );
+    for query in [
+        SimilarQuery::new(""),
+        SimilarQuery::new("com.example.app").limit(0),
+    ] {
+        assert_eq!(
+            client.similar(query).await.unwrap_err().kind(),
+            crate::ErrorKind::InvalidInput
+        );
+    }
     assert!(transport.requests.lock().unwrap().is_empty());
 }
 

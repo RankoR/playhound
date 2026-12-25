@@ -4,7 +4,8 @@ use std::collections::VecDeque;
 use crate::{
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_rpc, list_rpc, reviews_rpc, search_card, search_page_rpc, search_rpc, suggestions_rpc,
+        app_rpc, list_rpc, reviews_rpc, search_card, search_page_rpc, search_rpc, similar_cluster,
+        similar_rpc, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -81,6 +82,7 @@ fn blocking_client_exercises_every_operation_without_network() {
         ),
         list_rpc(),
         reviews_rpc(),
+        similar_rpc(vec![similar_cluster(&["com.example.similar"], None)]),
         suggestions_rpc(),
     ]);
     let client = Client::with_test_transport(transport.clone());
@@ -105,8 +107,14 @@ fn blocking_client_exercises_every_operation_without_network() {
             .items,
         Vec::new()
     );
+    assert_eq!(
+        client.similar("com.example.app").unwrap()[0]
+            .app_id
+            .as_str(),
+        "com.example.similar"
+    );
     assert_ne!(client.suggestions("example").unwrap(), Vec::<String>::new());
-    assert_eq!(transport.requests.lock().unwrap().len(), 6);
+    assert_eq!(transport.requests.lock().unwrap().len(), 7);
 }
 
 #[test]

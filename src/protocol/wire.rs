@@ -118,6 +118,24 @@ pub(crate) fn search_page_request(token: &str, locale: &Locale) -> HttpRequest {
     rpc_request("qnKhOb", &inner, locale, Vec::new())
 }
 
+/// Paging and content of a cluster of applications: 50 results on the first
+/// page, which is the most Google accepts, and 100 on the next ones. The components
+/// hold similar applications (1) and applications of a developer (8).
+fn cluster_page_spec() -> Value {
+    json!([[3, [50, 100]], null, null, [1, 8]])
+}
+
+pub(crate) fn similar_request(app_id: &AppId, locale: &Locale) -> HttpRequest {
+    // The outer `[1]` selects the current card format, as in a search.
+    let inner = json!([[null, [app_id.as_str(), 7], null, cluster_page_spec()], [1]]);
+    rpc_request("ag2B9c", &inner, locale, Vec::new())
+}
+
+pub(crate) fn cluster_page_request(token: &str, locale: &Locale) -> HttpRequest {
+    let inner = json!([[null, cluster_page_spec(), null, token], [1]]);
+    rpc_request("qnKhOb", &inner, locale, Vec::new())
+}
+
 pub(crate) fn list_request(request: &ListQuery, locale: &Locale) -> HttpRequest {
     let mut chart = vec![
         json!(2),

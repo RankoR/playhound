@@ -9,6 +9,14 @@ fn parses_all_cli_subcommands_without_network() {
         vec!["playhound", "search", "example"],
         vec!["playhound", "list"],
         vec!["playhound", "reviews", "com.example.app"],
+        vec!["playhound", "similar", "com.example.app"],
+        vec![
+            "playhound",
+            "similar",
+            "--cluster",
+            "same-developer",
+            "com.example.app",
+        ],
         vec!["playhound", "suggest", "example"],
         vec![
             "playhound",
@@ -21,6 +29,16 @@ fn parses_all_cli_subcommands_without_network() {
     ] {
         assert!(Cli::try_parse_from(args).is_ok());
     }
+}
+
+#[test]
+fn cluster_names_are_checked() {
+    assert_eq!(parse_cluster("similar"), Ok(AppCluster::Similar));
+    assert_eq!(
+        parse_cluster("Same-Developer"),
+        Ok(AppCluster::SameDeveloper)
+    );
+    assert!(parse_cluster("other").is_err());
 }
 
 #[test]

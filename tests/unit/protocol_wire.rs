@@ -125,3 +125,25 @@ fn details_calls_are_tagged_with_their_position() {
     assert_eq!(envelope[0][0][3], "0");
     assert_eq!(envelope[0][1][3], "1");
 }
+
+#[test]
+fn cluster_calls_share_one_page_specification() {
+    let app_id = AppId::new("com.example.app").unwrap();
+    let wire = similar_request(&app_id, &Locale::new("pt", "br").unwrap());
+    assert!(wire.query.contains(&("gl".into(), "br".into())));
+    let page = json!([[3, [50, 100]], null, null, [1, 8]]);
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "ag2B9c".to_owned(),
+            json!([[null, ["com.example.app", 7], null, page], [1]])
+        )]
+    );
+    assert_eq!(
+        rpc_calls(&cluster_page_request("TOKEN", &Locale::default())),
+        [(
+            "qnKhOb".to_owned(),
+            json!([[null, page, null, "TOKEN"], [1]])
+        )]
+    );
+}

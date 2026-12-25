@@ -10,7 +10,8 @@ provides:
 - an async-first Rust library;
 - an optional native blocking client;
 - a command-line interface;
-- application details, search, collections, reviews, and suggestions;
+- application details, search, collections, similar applications, reviews, and
+  suggestions;
 - HTTP, HTTPS, SOCKS5, and SOCKS5h proxy support;
 - localized requests, throttling, bounded retries, and response-size limits;
 - Serde-compatible public models and structured errors.
@@ -50,6 +51,7 @@ all applicable terms and laws.
 | Details of many applications | `Client::apps` | `playhound apps` | `Vec<Result<AppDetails>>` |
 | Search | `Client::search` | `playhound search` | `Vec<AppOverview>` |
 | Collections | `Client::list` | `playhound list` | `Vec<AppOverview>` |
+| Similar applications | `Client::similar` | `playhound similar` | `Vec<AppOverview>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | Suggestions | `Client::suggestions` | `playhound suggest` | `Vec<String>` |
 
@@ -350,6 +352,33 @@ let collection: Collection = "future_collection".parse()?;
 let category = Category::custom("FUTURE_CATEGORY")?;
 # Ok::<(), playhound::Error>(())
 ```
+
+### Similar applications
+
+Google Play shows two groups of applications with an application: similar ones,
+and others of the same developer.
+
+```rust
+use playhound::{AppCluster, Client, SimilarQuery};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let similar = client
+    .similar(SimilarQuery::new("com.example.app").limit(100))
+    .await?;
+let siblings = client
+    .similar(SimilarQuery::new("com.example.app").cluster(AppCluster::SameDeveloper))
+    .await?;
+# Ok(())
+# }
+```
+
+The default limit is 20. Google returns up to 50 applications in the first
+request, 100 in each further one, and usually fewer than 200 in all. The result
+depends on the country and does not hold the application itself. It is empty when
+Google shows no such group, for example for a new application or for the only
+application of a developer. If fetching or parsing a continuation page fails, the
+error is returned rather than partial results.
 
 ### Reviews
 
@@ -911,6 +940,26 @@ playhound list --category FAMILY --age six-to-eight --json
 
 Collection and category arguments also accept forward-compatible custom values.
 
+### Similar applications
+
+```console
+playhound similar [OPTIONS] <APP_ID>
+```
+
+| Option | Values | Default |
+| --- | --- | --- |
+| `--cluster <CLUSTER>` | `similar`, `same-developer` | `similar` |
+| `--limit <N>` | Positive integer | 20 |
+
+Examples:
+
+```console
+playhound similar <APP_ID>
+playhound similar --cluster same-developer --limit 100 --json <APP_ID>
+```
+
+JSON output is an array of `AppOverview` objects.
+
 ### Reviews
 
 ```console
@@ -958,8 +1007,8 @@ playhound check-all \
 ```
 
 `check-all` runs app details, search, the default collection, one review page,
-and suggestions. It prints one status per operation, or a structured report
-with `--json`. It exits nonzero if any operation fails.
+similar applications, and suggestions. It prints one status per operation, or a
+structured report with `--json`. It exits nonzero if any operation fails.
 
 This command is intended for an explicitly manual compatibility check. It
 contacts the live storefront and is never run by the test suite or CI.

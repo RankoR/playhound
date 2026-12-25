@@ -1,10 +1,6 @@
-use std::collections::HashSet;
-
-use super::{Operation, is_endpoint_failure};
+use super::{Operation, is_endpoint_failure, pages::AppPages};
 use crate::{
-    AppId, AppOverview, Locale, PageToken, Result, SearchQuery,
-    protocol::{self, SearchPage},
-    transport::HttpRequest,
+    AppOverview, Locale, PageToken, Result, SearchQuery, protocol, transport::HttpRequest,
 };
 
 enum Stage {
@@ -21,45 +17,16 @@ pub(crate) struct SearchOperation {
     query: SearchQuery,
     locale: Locale,
     stage: Stage,
-    items: Vec<AppOverview>,
-    seen_apps: HashSet<AppId>,
-    seen_tokens: HashSet<String>,
+    pages: AppPages,
 }
 
 impl SearchOperation {
     pub(crate) fn new(query: SearchQuery, locale: Locale) -> Self {
         Self {
+            pages: AppPages::new("search", query.limit),
             query,
             locale,
             stage: Stage::Call,
-            items: Vec::new(),
-            seen_apps: HashSet::new(),
-            seen_tokens: HashSet::new(),
-        }
-    }
-
-    fn add_page(&mut self, page: SearchPage) -> Stage {
-        let known = self.items.len();
-        for app in page.items {
-            if self.seen_apps.insert(app.app_id.clone()) {
-                self.items.push(app);
-            }
-        }
-        if self.items.len() == known || self.items.len() >= self.query.limit {
-            return Stage::Done;
-        }
-        match page.next_page_token {
-            Some(token) if self.seen_tokens.insert(token.expose().to_owned()) => {
-                Stage::Continuation(token)
-            }
-            Some(_) => {
-                tracing::warn!(
-                    operation = "search",
-                    "stopping after repeated continuation token"
-                );
-                Stage::Done
-            }
-            None => Stage::Done,
         }
     }
 }
@@ -92,13 +59,15 @@ impl Operation for SearchOperation {
             Stage::Continuation(_) => protocol::parse_search_page(&outcome?)?,
             Stage::Done => return Ok(()),
         };
-        self.stage = self.add_page(page);
+        self.stage = self
+            .pages
+            .add(page)
+            .map_or(Stage::Done, Stage::Continuation);
         Ok(())
     }
 
-    fn finish(mut self) -> Vec<AppOverview> {
-        self.items.truncate(self.query.limit);
-        self.items
+    fn finish(self) -> Vec<AppOverview> {
+        self.pages.finish()
     }
 }
 

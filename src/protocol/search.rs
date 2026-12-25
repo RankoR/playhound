@@ -61,7 +61,7 @@ impl Results {
     fn add_cards(&mut self, section: &Value) -> bool {
         let Some(apps) = parser::at(section, &[22, 0])
             .and_then(Value::as_array)
-            .and_then(|cards| card_overviews(cards, "search"))
+            .and_then(|cards| card_overviews(cards, &[0], "search"))
         else {
             return false;
         };
