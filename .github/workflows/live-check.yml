@@ -37,7 +37,7 @@ jobs:
 
       - name: Run the live check
         id: run
-        # The check ends by itself after at most 165 minutes. This limit is below
+        # The check ends by itself after at most 170 minutes. This limit is below
         # the one of the job, so that the steps after it still run.
         timeout-minutes: 180
         shell: bash

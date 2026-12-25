@@ -5,7 +5,7 @@
 //! Only a problem that is still there after a pause is reported.
 
 pub mod asking;
-mod checks;
+pub mod checks;
 pub mod outcome;
 pub mod pages;
 pub mod report;

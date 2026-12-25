@@ -87,7 +87,7 @@ pub const DETAILS: &[Rule] = &[
 
 /// Details of the paid applications among them.
 pub const PAID_DETAILS: &[Rule] = &[
-    rule("price.micros", Test::Between(1.0, f64::MAX), 60),
+    rule("price.micros", Test::AtLeast(1.0), 60),
     present("price.formatted", 50),
     present("in_play_pass", 7),
 ];
@@ -165,7 +165,7 @@ pub const CHART_CARDS: &[Rule] = &[present("video_url", 15), present("in_app_pri
 
 /// Cards of the charts of paid applications.
 pub const PAID_CARDS: &[Rule] = &[
-    rule("price.micros", Test::Between(1.0, f64::MAX), 60),
+    rule("price.micros", Test::AtLeast(1.0), 60),
     present("price.formatted", 50),
     present("in_play_pass", 4),
 ];
@@ -321,12 +321,42 @@ pub const UNCHECKED: &[(&str, &str, &str)] = &[
         "id",
         "a story without it is skipped with a warning",
     ),
-    ("story", "url", "made from the ID"),
+    (
+        "story",
+        "url",
+        "a story without it is skipped with a warning",
+    ),
     ("device", "device", "made by the library"),
     (
         "sitemap",
         "url",
         "an entry without it is skipped with a warning",
+    ),
+];
+
+/// Fields with a rule that cannot see every change: kind of record, path, and
+/// reason. The library fills them from more than one place, so they are still
+/// there when one of the places moves.
+pub const PARTLY_CHECKED: &[(&str, &str, &str)] = &[
+    (
+        "details",
+        "developer_address",
+        "the address of the legal identity takes its place",
+    ),
+    (
+        "details",
+        "permissions.permissions",
+        "known groups, other groups, and permissions without a group are apart",
+    ),
+    (
+        "review",
+        "answers.answer",
+        "choices and ratings are apart, and one of them is enough",
+    ),
+    (
+        "review version",
+        "date",
+        "the date of the review itself takes the place of the first one",
     ),
 ];
 

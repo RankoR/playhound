@@ -42,10 +42,11 @@ async fn load_chart(
 }
 
 impl Checks {
-    pub(super) async fn list(&mut self, check: &str) -> Checked {
+    pub(super) async fn list(&mut self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let client = &self.client;
-        let charts = &mut self.subjects.charts;
-        let mut problems = Vec::new();
+        // The other checks get the charts only when all requests had an answer.
+        // With a part of them they would pass or fail for the wrong reason.
+        let mut charts = self.subjects.charts.clone();
         for (index, category) in [Category::Application, Category::Game]
             .into_iter()
             .enumerate()
@@ -65,44 +66,10 @@ impl Checks {
                 let name = format!("{category}.{collection}");
                 let query = ListQuery::new(collection, category.clone()).limit(limit);
                 let chart = &mut pair[index];
-                load_chart(client, (check, &name, min), &mut problems, query, chart).await?;
+                load_chart(client, (check, &name, min), problems, query, chart).await?;
             }
         }
-        let query = ListQuery::new(Collection::TopFree, Category::Family).age(AgeRange::SixToEight);
-        let chart = &mut charts.kids;
-        load_chart(
-            client,
-            (check, "age", LONG_CHART),
-            &mut problems,
-            query,
-            chart,
-        )
-        .await?;
-        let query =
-            ListQuery::new(Collection::TopFree, Category::Application).locale(foreign_locale());
-        let chart = &mut charts.foreign;
-        load_chart(
-            client,
-            (check, "country", LONG_CHART),
-            &mut problems,
-            query,
-            chart,
-        )
-        .await?;
-        for collection in [Collection::TopNewFree, Collection::Trending] {
-            let name = format!("{}.{collection}", Category::Application);
-            let query = ListQuery::new(collection, Category::Application);
-            let unused = &mut Vec::new();
-            load_chart(
-                client,
-                (check, &name, LONG_CHART),
-                &mut problems,
-                query,
-                unused,
-            )
-            .await?;
-        }
-
+        // Before the other requests, which can stop the check.
         let cards = [&charts.free, &charts.paid, &charts.grossing];
         let cards = records(cards.into_iter().flatten().flatten());
         problems.extend(judge(check, &cards, 1, rules::CARDS));
@@ -116,11 +83,33 @@ impl Checks {
                 problems.extend(judge(check, &records(cards), 1, rules::SALES));
             }
         }
-        Ok(problems)
+
+        let query = ListQuery::new(Collection::TopFree, Category::Family).age(AgeRange::SixToEight);
+        let chart = &mut charts.kids;
+        load_chart(client, (check, "age", LONG_CHART), problems, query, chart).await?;
+        let query =
+            ListQuery::new(Collection::TopFree, Category::Application).locale(foreign_locale());
+        let chart = &mut charts.foreign;
+        load_chart(
+            client,
+            (check, "country", LONG_CHART),
+            problems,
+            query,
+            chart,
+        )
+        .await?;
+        for collection in [Collection::TopNewFree, Collection::Trending] {
+            let name = format!("{}.{collection}", Category::Application);
+            let query = ListQuery::new(collection, Category::Application);
+            let unused = &mut Vec::new();
+            load_chart(client, (check, &name, LONG_CHART), problems, query, unused).await?;
+        }
+
+        self.subjects.charts = charts;
+        Ok(())
     }
 
-    pub(super) async fn promotion(&mut self, check: &str) -> Checked {
-        let mut problems = Vec::new();
+    pub(super) async fn promotion(&mut self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let mut cards = Vec::new();
         for promotion in rules::PROMOTIONS {
             // One of them is long enough to show that a next page works. A page has
@@ -130,7 +119,7 @@ impl Checks {
             let name = promotion.as_str();
             let query = PromotionQuery::new(promotion.clone()).limit(limit);
             let answer = self.client.promotion(query).await;
-            let Some(apps) = ask_part(check, name, &mut problems, answer)? else {
+            let Some(apps) = ask_part(check, name, problems, answer)? else {
                 continue;
             };
             problems.extend(too_few(check, name, apps.len(), min));
@@ -141,20 +130,20 @@ impl Checks {
             self.subjects.promotions.insert(name.to_owned(), apps);
         }
         problems.extend(judge(check, &cards, 1, rules::CARDS));
-        Ok(problems)
+        Ok(())
     }
 
-    pub(super) async fn search(&mut self, check: &str) -> Checked {
+    pub(super) async fn search(&mut self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let query = SearchQuery::new(SEARCH_TERM).limit(120);
         let apps = ask(check, self.client.search(query).await)?;
         // More than one page of results has to be there.
-        let mut problems = judge(check, &records(&apps), 61, rules::CARDS);
+        problems.extend(judge(check, &records(&apps), 61, rules::CARDS));
         self.subjects.search = Some(apps);
 
         let problem = "price_filter";
         let query = SearchQuery::new(SEARCH_TERM).price(PriceFilter::Paid);
         let answer = self.client.search(query).await;
-        if let Some(paid) = ask_part(check, problem, &mut problems, answer)? {
+        if let Some(paid) = ask_part(check, problem, problems, answer)? {
             let matching = paid.iter().filter(|app| app.is_free == Some(false)).count();
             let counts = (matching, paid.len());
             problems.extend(too_small_share(
@@ -165,14 +154,14 @@ impl Checks {
                 80,
             ));
         }
-        Ok(problems)
+        Ok(())
     }
 
-    pub(super) async fn search_page(&self, check: &str) -> Checked {
+    pub(super) async fn search_page(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let call = needs(self.subjects.search.as_ref(), "search")?;
         let query = SearchQuery::new(SEARCH_TERM).limit(20);
         let page = ask(check, self.client.search_from_page(query).await)?;
-        let mut problems = judge(check, &records(&page), 5, rules::CARDS);
+        problems.extend(judge(check, &records(&page), 5, rules::CARDS));
         let known = call.iter().map(|app| &app.app_id).collect::<HashSet<_>>();
         let shared = page
             .iter()
@@ -185,13 +174,12 @@ impl Checks {
             (shared, page.len()),
             50,
         ));
-        Ok(problems)
+        Ok(())
     }
 
-    pub(super) async fn suggestions(&self, check: &str) -> Checked {
+    pub(super) async fn suggestions(&self, problems: &mut Vec<Break>, check: &str) -> Checked {
         let terms = ask(check, self.client.suggestions(SEARCH_TERM).await)?;
-        Ok(too_few(check, "results", terms.len(), 1)
-            .into_iter()
-            .collect())
+        problems.extend(too_few(check, "results", terms.len(), 1));
+        Ok(())
     }
 }

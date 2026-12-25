@@ -5,7 +5,7 @@ use crate::{AppDetails, AppId, Error, Locale, Result, protocol, transport::HttpR
 
 /// Applications per request. The storefront accepts far more; this keeps one
 /// answer well below the default response-size limit.
-const BATCH_SIZE: usize = 50;
+pub(crate) const APPS_PER_REQUEST: usize = 50;
 
 /// Refused HTTP requests in a row after which the operation gives up.
 ///
@@ -47,21 +47,15 @@ impl AppsOperation {
         }
     }
 
-    /// Reads the page of each application, as if Google had refused the calls.
+    /// Reads the page of an application, as if Google had refused the call.
     #[cfg(feature = "unstable-live-check")]
-    pub(crate) fn from_pages(app_ids: Vec<AppId>, locale: Locale) -> Self {
-        let batch_end = app_ids.len();
-        let stage = if batch_end == 0 {
-            Stage::Done
-        } else {
-            Stage::HtmlPage {
-                index: 0,
-                batch_end,
-            }
-        };
+    pub(crate) fn from_page(app_id: AppId, locale: Locale) -> Self {
         Self {
-            stage,
-            ..Self::new(app_ids, locale)
+            stage: Stage::HtmlPage {
+                index: 0,
+                batch_end: 1,
+            },
+            ..Self::new(vec![app_id], locale)
         }
     }
 
@@ -152,7 +146,7 @@ impl AppsOperation {
 
 fn batch_from(start: usize, count: usize) -> Stage {
     if start < count {
-        Stage::Batch(start..count.min(start + BATCH_SIZE))
+        Stage::Batch(start..count.min(start + APPS_PER_REQUEST))
     } else {
         Stage::Done
     }

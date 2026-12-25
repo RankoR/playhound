@@ -20,7 +20,7 @@ pub const PAUSE: Duration = Duration::from_secs(10 * 60);
 /// Pause after a rate limit.
 pub const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(30 * 60);
 /// Time after which nothing new starts. The workflow stops the program after 180
-/// minutes, and the last check can take 30.
+/// minutes, the last check can take 30, and the control requests 10.
 pub const TIME_LIMIT: Duration = Duration::from_secs(130 * 60);
 
 /// Runs checks and waits.
@@ -225,7 +225,7 @@ fn conclude(
     };
     for check in pending {
         let mut breaks = confirmed(&check.results);
-        if is_client_fine {
+        if breaks.is_empty() && is_client_fine {
             breaks.extend(unanswered(check));
         }
         if breaks.is_empty() {
@@ -270,8 +270,9 @@ fn unanswered(check: &Pending) -> Option<Break> {
     };
     let rounds = check.results.len();
     let last = check.results.last()?.obstacle.as_ref()?;
-    let has_no_breaks = check.results.iter().all(|r| r.breaks.is_empty());
-    (rounds >= min_rounds && has_no_breaks).then(|| {
+    // A break that was found before the obstacle does not make it an answer.
+    let never_finished = check.results.iter().all(|r| r.obstacle.is_some());
+    (rounds >= min_rounds && never_finished).then(|| {
         Break::new(
             check.name,
             "no_answer",

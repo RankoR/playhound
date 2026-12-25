@@ -344,7 +344,13 @@ fn leaves_the_issue_alone_without_a_report() {
     for status in ["0", "2", "3"] {
         for report in [None, Some("")] {
             let outcome = FakeGh::with_issue("").run(status, report);
-            assert!(outcome.success, "{status}: {}", outcome.output);
+            // A confirmed break must not end in a green job without an issue.
+            assert_eq!(
+                outcome.success,
+                status != "2",
+                "{status}: {}",
+                outcome.output
+            );
             assert!(outcome.calls.is_empty(), "{status}: {:?}", outcome.names());
         }
     }

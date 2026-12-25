@@ -72,6 +72,24 @@ fn a_few_warnings_about_single_records_are_normal() {
 }
 
 #[test]
+fn an_application_that_is_left_out_of_several_lists_counts_once() {
+    let skipped = |app_ids: &[Option<&str>]| {
+        let seen = collect(|| {
+            for app_id in app_ids {
+                tracing::warn!(target: TARGET, operation = "list", app_id, "skipping card");
+            }
+        });
+        assert!(!format!("{:?}", seen.breaks("list")).contains("com.example"));
+        keys(&seen, "list")
+    };
+    let [a, b, c] = ["com.example.a", "com.example.b", "com.example.c"].map(Some);
+    assert_eq!(skipped(&[a, a, a, b, b]), "");
+    assert_eq!(skipped(&[a, b, c]), "list.skipping-card");
+    // Nobody knows whether these are the same.
+    assert_eq!(skipped(&[None, None, None]), "list.skipping-card");
+}
+
+#[test]
 fn one_warning_about_a_whole_answer_is_a_break() {
     let seen = warned("stopping after repeated continuation token", &gone(), 1);
     assert_eq!(

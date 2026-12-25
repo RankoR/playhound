@@ -276,12 +276,12 @@ fn refused_call(error: &Error) -> Seen {
 #[test]
 fn a_refused_call_is_reported_when_its_pages_are_out_of_reach() {
     for check in ["apps", "apps_kids", "search"] {
-        let result = finish(check, blocked(), &refused_call(&gone()));
+        let result = finish(check, blocked(), Vec::new(), &refused_call(&gone()));
         assert_eq!(keys(&result.breaks), format!("{check}.fallback"));
         // The next round still needs to know.
         assert_eq!(result.obstacle, Some(Obstacle::Refused(500)));
 
-        let result = finish(check, blocked(), &refused_call(&refused()));
+        let result = finish(check, blocked(), Vec::new(), &refused_call(&refused()));
         assert_eq!(result.breaks, []);
         assert_eq!(result.obstacle, Some(Obstacle::Refused(500)));
     }
@@ -291,7 +291,7 @@ fn a_refused_call_is_reported_when_its_pages_are_out_of_reach() {
 fn a_refused_call_is_reported_when_its_pages_are_broken_too() {
     let end = |check: &str| {
         let end = Err(Stop::Break(broken("error")));
-        keys(&finish(check, end, &refused_call(&gone())).breaks)
+        keys(&finish(check, end, Vec::new(), &refused_call(&gone())).breaks)
     };
     assert_eq!(end("apps"), "a.error apps.fallback");
     assert_eq!(end("app"), "a.error app.fallback");
@@ -300,8 +300,8 @@ fn a_refused_call_is_reported_when_its_pages_are_broken_too() {
 #[test]
 fn warnings_are_added_to_the_breaks_of_a_check() {
     let warnings = refused_call(&gone());
-    assert!(finish("apps", Ok(Vec::new()), &warnings).passed());
-    let result = finish("app", Ok(vec![broken("x")]), &warnings);
+    assert!(finish("apps", Ok(()), Vec::new(), &warnings).passed());
+    let result = finish("app", Ok(()), vec![broken("x")], &warnings);
     assert_eq!(keys(&result.breaks), "a.x app.fallback");
     assert_eq!(result.obstacle, None);
 }
@@ -312,7 +312,14 @@ async fn a_check_cannot_take_longer_than_its_limit() {
     assert_eq!(limited(pending()).await, too_slow);
     let nearly = async {
         tokio::time::sleep(CHECK_LIMIT.saturating_sub(Duration::from_secs(1))).await;
-        Ok(Vec::new())
+        Ok(())
     };
-    assert_eq!(limited(nearly).await, Ok(Vec::new()));
+    assert_eq!(limited(nearly).await, Ok(()));
+}
+
+#[test]
+fn breaks_from_before_an_obstacle_are_kept() {
+    let result = finish("list", blocked(), vec![broken("x")], &Seen::default());
+    assert_eq!(keys(&result.breaks), "a.x");
+    assert_eq!(result.obstacle, Some(Obstacle::Refused(500)));
 }

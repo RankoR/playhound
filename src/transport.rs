@@ -38,6 +38,35 @@ pub(crate) trait AsyncTransport: Send + Sync {
 
 pub(crate) type DynAsyncTransport = Arc<dyn AsyncTransport>;
 
+/// Takes the answers from a function.
+#[cfg(feature = "unstable-live-check")]
+pub(crate) struct AnswerTransport<F>(pub F);
+
+#[cfg(feature = "unstable-live-check")]
+impl<F> AsyncTransport for AnswerTransport<F>
+where
+    F: Fn(&str, &[(String, String)], Option<&str>) -> Option<Result<(u16, String)>> + Send + Sync,
+{
+    fn execute<'a>(
+        &'a self,
+        request: HttpRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<HttpResponse>> + Send + 'a>> {
+        Box::pin(async move {
+            let form = request.form.as_ref().and_then(|form| form.first());
+            let form = form.map(|(_, value)| value.as_str());
+            let Some(answer) = (self.0)(&request.path, &request.query, form) else {
+                return std::future::pending().await;
+            };
+            answer.map(|(status, body)| HttpResponse {
+                status,
+                retry_after: None,
+                location: None,
+                body,
+            })
+        })
+    }
+}
+
 pub(crate) struct ReqwestTransport {
     client: reqwest::Client,
     base_url: url::Url,

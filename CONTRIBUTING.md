@@ -38,15 +38,26 @@ cargo run --release -p playhound-xtask -- live-check report.md
 ```
 
 It pauses between requests, so a run takes about 20 minutes. It repeats what
-failed after a longer pause, with other applications, and can then take more than
-two hours. Only the same problem in two rounds is a confirmed break. A call that
-never gets an answer is one too, but only when Google still answers other calls.
-The check is not a test and must not become one: tests never contact the network.
+failed after a longer pause and can then take more than two hours. Checks of
+single applications take others then; those that judge a whole chart repeat it.
+Only the same problem in two rounds is a confirmed break. A check that passes in
+the last round has passed, even after two rounds with the same problem, and an
+open issue is closed then. A break that comes back is found the next day. A call
+that never gets an answer is a break too, but only when Google still answers
+other calls. The check is not a test and must not become one: tests never contact
+the network. Offline tests of the checks ask the store in
+`xtask/tests/support/google.rs` instead.
+
+The check asks for every operation, but not for every option. For example, it
+does not ask for the chart of new paid applications, for most filters of reviews,
+or for the store pages of watches and cars.
 
 It takes its applications from the charts of the day and judges how many of them
 have a field, so one odd application changes nothing. The rules are in
 `xtask/src/live/rules.rs`. A new field of a result model needs a rule there, or
-an entry with a reason in the list of unchecked fields.
+an entry with a reason in the list of unchecked fields. A second list there names
+the fields that the library fills from more than one place: the check cannot see
+when only one of these places moves.
 
 The exit status is the result. A run on GitHub is green only for `0`:
 
