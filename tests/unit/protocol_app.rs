@@ -261,50 +261,43 @@ fn does_not_report_target_sdk_slot_as_android_version() {
 }
 
 #[test]
-fn falls_back_to_legal_developer_address_when_primary_slot_is_null() {
+fn reads_the_contact_and_legal_data_of_the_developer() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
-    use serde_json::json;
+    use serde_json::{Value, json};
 
-    let mut fallback_root = app_root();
-    set_path(&mut fallback_root, &[69, 2], serde_json::Value::Null);
-    set_path(
-        &mut fallback_root,
-        &[69, 4],
-        json!([
-            "Example Corp",
-            ["legal@example.invalid"],
-            ["1 Example Way\nExample City"]
-        ]),
-    );
-    let fallback_app = parse_app_html(
-        &app_html_from_root(fallback_root),
-        AppId::new("com.example.app").unwrap(),
-    )
-    .unwrap();
+    let parse = |root: Value| {
+        let app_id = AppId::new("com.example.app").unwrap();
+        parse_app_html(&app_html_from_root(root), app_id).unwrap()
+    };
+    let mut root = app_root();
+    let app = parse(root.clone());
+    assert_eq!(app.developer_address.as_deref(), Some("Example address"));
+    assert_eq!(app.developer_phone.as_deref(), Some("+10000000001"));
+    let legal = app.developer_legal.unwrap();
+    assert_eq!(legal.name, "Example Corp");
+    assert_eq!(legal.email.as_deref(), Some("legal@example.invalid"));
+    assert_eq!(legal.phone.as_deref(), Some("+10000000002"));
+    let address = legal.address;
+    assert_eq!(address.as_deref(), Some("1 Example Way\nExample City"));
+
+    // The legal address stands in for a missing contact address.
+    set_path(&mut root, &[69, 2], Value::Null);
+    assert_eq!(parse(root.clone()).developer_address, address);
+
+    set_path(&mut root, &[69, 3], Value::Null);
+    set_path(&mut root, &[69, 4], json!(["Example Corp"]));
+    let app = parse(root.clone());
+    assert_eq!(app.developer_phone, None);
+    let legal = app.developer_legal.unwrap();
     assert_eq!(
-        fallback_app.developer_address.as_deref(),
-        Some("1 Example Way\nExample City")
+        (legal.email, legal.address, legal.phone),
+        (None, None, None)
     );
 
-    let mut primary_root = app_root();
-    set_path(
-        &mut primary_root,
-        &[69, 4],
-        json!([
-            "Example Corp",
-            ["legal@example.invalid"],
-            ["1 Example Way\nExample City"]
-        ]),
-    );
-    let primary_app = parse_app_html(
-        &app_html_from_root(primary_root),
-        AppId::new("com.example.app").unwrap(),
-    )
-    .unwrap();
-    assert_eq!(
-        primary_app.developer_address.as_deref(),
-        Some("Example address")
-    );
+    set_path(&mut root, &[69, 4], Value::Null);
+    let app = parse(root);
+    assert_eq!(app.developer_legal, None);
+    assert_eq!(app.developer_address, None);
 }
 
 #[test]

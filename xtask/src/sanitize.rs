@@ -78,8 +78,9 @@ fn sanitize_string(kind: FixtureKind, key: Option<&str>, text: &mut String) {
         }
         Some("subtitle") => Some("Example subtitle."),
         Some("summary") => Some("Example application summary."),
-        Some("developer_email") => Some("developer@example.invalid"),
-        Some("developer_address") => Some("Example address"),
+        Some("developer_email" | "email") => Some("developer@example.invalid"),
+        Some("developer_address" | "address") => Some("Example address"),
+        Some("developer_phone" | "phone") => Some("+10000000000"),
         Some("recent_changes") => Some("Example release notes."),
         Some("text") if kind == FixtureKind::Reviews => Some("Example review text."),
         Some("app_version") if kind == FixtureKind::Reviews => Some("1.2.3"),

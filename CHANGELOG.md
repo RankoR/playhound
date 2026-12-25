@@ -116,6 +116,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   `children`, and `is_government` to `AppDetails`: the position in a chart, the
   tags of a game, the details of the content rating, the ages of an audience of
   children with the approval by teachers, and the badge of a government.
+- Add `AppDetails::developer_phone` and `AppDetails::developer_legal`, the legal
+  name, email, address, and phone of the developer.
 
 ## [0.2.0] - 2026-12-25
 

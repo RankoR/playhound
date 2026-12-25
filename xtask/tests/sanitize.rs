@@ -47,6 +47,34 @@ fn replaces_both_texts_of_a_translated_description() {
 }
 
 #[test]
+fn replaces_the_contact_and_legal_data_of_a_developer() {
+    let input = serde_json::json!({
+        "developer_email": "real@company.example",
+        "developer_phone": "+19999999999",
+        "developer_legal": {
+            "name": "Real Company Ltd",
+            "email": "legal@company.example",
+            "address": "1 Real Street",
+            "phone": "+18888888888"
+        }
+    });
+    let output = sanitize(FixtureKind::App, input).unwrap();
+    assert_eq!(
+        output,
+        serde_json::json!({
+            "developer_email": "developer@example.invalid",
+            "developer_phone": "+10000000000",
+            "developer_legal": {
+                "name": "Example Developer",
+                "email": "developer@example.invalid",
+                "address": "Example address",
+                "phone": "+10000000000"
+            }
+        })
+    );
+}
+
+#[test]
 fn replaces_the_identity_of_an_event_or_story() {
     let input = serde_json::json!({
         "id": "4000000000000000001",

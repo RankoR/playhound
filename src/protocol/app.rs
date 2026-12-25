@@ -1,6 +1,6 @@
 use crate::{
-    AppDetails, AppId, Availability, DescriptionTranslation, Error, RatingHistogram, Result,
-    parser,
+    AppDetails, AppId, Availability, DescriptionTranslation, DeveloperLegalInfo, Error,
+    RatingHistogram, Result, parser,
     protocol::{
         common::{has_field, record_overview, storefront_url},
         compatibility::{MIN_SDK, TARGET_SDK, api_level, countries, pc_version, wear_os},
@@ -95,7 +95,19 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         interactive_elements: parser::nonempty_text(root, &[9, 3, 1]),
         children: children(root),
         is_government: Some(has_field(root, 168)),
+        developer_phone: parser::nonempty_text(root, &[69, 3]),
+        developer_legal: developer_legal(root),
         from_web_page: false,
+    })
+}
+
+fn developer_legal(root: &serde_json::Value) -> Option<DeveloperLegalInfo> {
+    let legal = parser::at(root, &[69, 4])?;
+    Some(DeveloperLegalInfo {
+        name: parser::nonempty_text(legal, &[0])?,
+        email: parser::nonempty_text(legal, &[1, 0]),
+        address: parser::nonempty_text(legal, &[2, 0]),
+        phone: parser::nonempty_text(legal, &[3]),
     })
 }
 
