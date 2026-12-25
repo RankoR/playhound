@@ -91,6 +91,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   pairs that Google does not combine fail validation.
 - `Review` has the device type, an edit mark, and the answers to Google's
   questions, and `DeveloperReply` has the name of the developer.
+- Add `Client::review`, which fetches one review by its ID, and
+  `Client::review_history`, which fetches every version of an edited review,
+  with the `review` and `review-history` commands. A review that does not exist
+  is the new `Error::ReviewNotFound`.
 
 ## [0.2.0] - 2026-12-25
 

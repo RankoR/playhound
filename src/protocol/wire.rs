@@ -201,6 +201,27 @@ pub(crate) fn review_request(
     rpc_request("UsvDTd", &inner, locale, Vec::new())
 }
 
+/// Asks for one review by its ID, whatever its language is.
+pub(crate) fn single_review_request(
+    app_id: &AppId,
+    review_id: &str,
+    locale: &Locale,
+) -> HttpRequest {
+    let inner = json!([null, [2, null, [1]], [app_id.as_str(), 7], review_id]);
+    rpc_request("oCPfdb", &inner, locale, Vec::new())
+}
+
+/// Asks for all versions of one review. Google needs the page size, 20, but
+/// sends longer histories in one answer too.
+pub(crate) fn review_history_request(
+    app_id: &AppId,
+    review_id: &str,
+    locale: &Locale,
+) -> HttpRequest {
+    let inner = json!([null, [4, null, [20]], [app_id.as_str(), 7], review_id]);
+    rpc_request("oCPfdb", &inner, locale, Vec::new())
+}
+
 /// Builds the filter message. A continuation needs it too: the page token holds
 /// only the order and the position.
 fn review_filters(request: &ReviewQuery) -> Value {

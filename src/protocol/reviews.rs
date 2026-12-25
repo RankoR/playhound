@@ -26,42 +26,7 @@ pub(crate) fn parse_reviews(input: &str, keyword: bool) -> Result<Page<Review>> 
     let next_page_token = parser::text(&data, &[1, 1]).and_then(|value| PageToken::new(value).ok());
     let items = reviews
         .iter()
-        .filter_map(|raw| {
-            let id = parser::text(raw, &[0]);
-            let user_name = parser::text(raw, &[1, 0]);
-            let score = parser::unsigned(raw, &[2]).and_then(|value| u8::try_from(value).ok());
-            let (Some(id), Some(user_name), Some(score)) = (id, user_name, score) else {
-                tracing::warn!(
-                    operation = "reviews",
-                    "skipping review without required identity"
-                );
-                return None;
-            };
-            let reply_text = parser::text(raw, &[7, 1]);
-            Some(Review {
-                id,
-                user_name,
-                score,
-                user_image_url: parser::url(raw, &[1, 1, 3, 2]),
-                date: parser::timestamp(raw, &[5, 0]),
-                title: parser::nonempty_text(raw, &[3]),
-                text: if keyword {
-                    parser::plain_text(raw, &[4])
-                } else {
-                    parser::text(raw, &[4])
-                },
-                developer_reply: reply_text.map(|text| DeveloperReply {
-                    text,
-                    date: parser::timestamp(raw, &[7, 2, 0]),
-                    author_name: parser::nonempty_text(raw, &[7, 0]),
-                }),
-                app_version: parser::text(raw, &[10]),
-                thumbs_up: parser::unsigned(raw, &[6]),
-                device_type: parser::unsigned(raw, &[16]).and_then(device_type),
-                edited: parser::boolean(raw, &[14, 0]).unwrap_or(false),
-                answers: answers(raw),
-            })
-        })
+        .filter_map(|raw| review_row(raw, keyword))
         .collect();
     Ok(Page {
         items,
@@ -69,9 +34,46 @@ pub(crate) fn parse_reviews(input: &str, keyword: bool) -> Result<Page<Review>> 
     })
 }
 
+pub(super) fn review_row(raw: &Value, keyword: bool) -> Option<Review> {
+    let id = parser::text(raw, &[0]);
+    let user_name = parser::text(raw, &[1, 0]);
+    let score = parser::unsigned(raw, &[2]).and_then(|value| u8::try_from(value).ok());
+    let (Some(id), Some(user_name), Some(score)) = (id, user_name, score) else {
+        tracing::warn!(
+            operation = "reviews",
+            "skipping review without required identity"
+        );
+        return None;
+    };
+    let reply_text = parser::text(raw, &[7, 1]);
+    Some(Review {
+        id,
+        user_name,
+        score,
+        user_image_url: parser::url(raw, &[1, 1, 3, 2]),
+        date: parser::timestamp(raw, &[5, 0]),
+        title: parser::nonempty_text(raw, &[3]),
+        text: if keyword {
+            parser::plain_text(raw, &[4])
+        } else {
+            parser::text(raw, &[4])
+        },
+        developer_reply: reply_text.map(|text| DeveloperReply {
+            text,
+            date: parser::timestamp(raw, &[7, 2, 0]),
+            author_name: parser::nonempty_text(raw, &[7, 0]),
+        }),
+        app_version: parser::text(raw, &[10]),
+        thumbs_up: parser::unsigned(raw, &[6]),
+        device_type: parser::unsigned(raw, &[16]).and_then(device_type),
+        edited: parser::boolean(raw, &[14, 0]).unwrap_or(false),
+        answers: answers(raw),
+    })
+}
+
 /// Device type of a review row, where every number is one lower than in the
 /// review filter.
-const fn device_type(code: u64) -> Option<DeviceType> {
+pub(super) const fn device_type(code: u64) -> Option<DeviceType> {
     Some(match code {
         1 => DeviceType::Phone,
         2 => DeviceType::Tablet,
@@ -85,7 +87,7 @@ const fn device_type(code: u64) -> Option<DeviceType> {
     })
 }
 
-fn answers(raw: &Value) -> Vec<ReviewAnswer> {
+pub(super) fn answers(raw: &Value) -> Vec<ReviewAnswer> {
     parser::at(raw, &[12, 0])
         .and_then(Value::as_array)
         .into_iter()

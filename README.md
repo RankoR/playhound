@@ -55,6 +55,8 @@ all applicable terms and laws.
 | Applications of a developer | `Client::developer_apps` | `playhound developer-apps` | `Vec<AppOverview>` |
 | Developer profile | `Client::developer` | `playhound developer` | `Option<Developer>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
+| One review | `Client::review` | `playhound review` | `Review` |
+| Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
 | Suggestions | `Client::suggestions` | `playhound suggest` | `Vec<String>` |
 
 Application details include localized descriptions, exact price micros, rating
@@ -523,6 +525,34 @@ Do not log or interpret `PageToken` values. Its `Debug` implementation
 reveals only the token length; `expose()` is available when the raw value is
 needed for persistence or a subsequent request.
 
+#### One review and its earlier versions
+
+`review` fetches one review by its ID, and `review_history` every version of it:
+
+```rust
+use playhound::Client;
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let review = client.review("com.example.app", "<REVIEW_ID>").await?;
+println!("now {} stars", review.score);
+
+let versions = client
+    .review_history("com.example.app", &review.id)
+    .await?;
+if let Some(first) = versions.last() {
+    println!("{} stars at first", first.score);
+}
+# Ok(())
+# }
+```
+
+Versions are newest first, and the first entry is the current one. A review that
+was never edited has one entry. One entry does not prove that, because Google
+keeps no history for some reviews and does not mark every edited one. The review
+is found whatever the language and country of the client are. A review that does
+not exist, or that belongs to another application, is `Error::ReviewNotFound`.
+
 ### Search suggestions
 
 ```rust
@@ -868,13 +898,19 @@ comparison and storage.
 
 `Review` includes the review ID, user display information, time of the last edit,
 score, title/body, optional `DeveloperReply` with the name of the developer,
-application version, helpful-vote count, device type, and an edit mark.
+application version, helpful-vote count, device type, and an edit mark. Google
+does not mark every edited review.
 
 `answers` holds what the reviewer answered to Google's questions about the
 application. Google sends a key such as `vaf_app_quality_performance`, not the
 text of the question, and a number: `Yes`, `No`, `NotSure`, or a `Rating` from 1
 through 5. Google does not document these numbers; PlayHound derives their
 meaning from the scores of the reviews.
+
+`ReviewVersion` is one state of an edited review: date, score, title/body,
+application version, device type, and answers. Google sends about half of
+the histories without dates; then only the current version has one, and not
+even that one when Google does not return the review itself.
 
 `Page<T>` contains:
 
@@ -908,7 +944,7 @@ match client.app("com.example.app").await {
 | `ErrorKind` | Meaning |
 | --- | --- |
 | `InvalidInput` | A request argument failed validation. |
-| `NotFound` | The application does not exist, was removed, or is blocked in the requested country. |
+| `NotFound` | The application does not exist, was removed, or is blocked in the requested country, or the review does not exist. |
 | `RateLimited` | Google Play returned a rate-limit/service-unavailable response. |
 | `HttpStatus` | Another non-success HTTP status was returned. |
 | `RpcStatus` | Google answered with HTTP 200 but rejected the storefront call. |
@@ -929,7 +965,8 @@ merely not offered in a country usually still has a listing there, with
 
 `RpcStatus` carries Google's status code. Code 5 means "not found", but Google
 also uses it for an invalid page token or argument, so it does not prove that
-an application is missing.
+an application is missing. In the same way, `ReviewNotFound` stands for code 3,
+"invalid argument", which is what Google sends for an unknown review ID.
 
 ## CLI installation
 
@@ -1115,6 +1152,16 @@ The CLI follows at most `--pages` review pages and stops early when no token is
 returned or a token repeats. JSON output is one accumulated array of reviews,
 not a `Page<Review>` wrapper.
 
+### One review
+
+```console
+playhound review <APP_ID> <REVIEW_ID>
+playhound review-history <APP_ID> <REVIEW_ID>
+```
+
+`review` prints one review and `review-history` every version of it, newest
+first. The `id` field of `playhound reviews --json` holds the review ID.
+
 ### Suggestions
 
 ```console
@@ -1200,7 +1247,7 @@ CLI exit statuses:
 | --- | --- |
 | 0 | Success |
 | 2 | Invalid input or client configuration |
-| 3 | Application not found in the requested country |
+| 3 | Application not found in the requested country, or review not found |
 | 4 | Rate limited |
 | 5 | HTTP, RPC status, transport, TLS, timeout, or response-size failure |
 | 6 | Upstream response drift or parsing failure |

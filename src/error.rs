@@ -7,7 +7,7 @@ pub enum ErrorKind {
     /// Caller-provided input was invalid.
     InvalidInput,
     /// The requested application does not exist, was removed, or is blocked in
-    /// the requested country.
+    /// the requested country, or the requested review does not exist.
     NotFound,
     /// Google Play asked the caller to slow down.
     RateLimited,
@@ -51,6 +51,16 @@ pub enum Error {
     AppNotFound {
         /// Requested application ID.
         app_id: String,
+    },
+
+    /// Review not found.
+    ///
+    /// Google Play has no such review for the requested application. It may have
+    /// been removed, or it may belong to another application.
+    #[error("review not found: {review_id}")]
+    ReviewNotFound {
+        /// Requested review ID.
+        review_id: String,
     },
 
     /// Request rate-limited by the upstream service.
@@ -126,7 +136,7 @@ impl Error {
     pub const fn kind(&self) -> ErrorKind {
         match self {
             Self::InvalidInput { .. } => ErrorKind::InvalidInput,
-            Self::AppNotFound { .. } => ErrorKind::NotFound,
+            Self::AppNotFound { .. } | Self::ReviewNotFound { .. } => ErrorKind::NotFound,
             Self::RateLimited { .. } => ErrorKind::RateLimited,
             Self::HttpStatus { .. } => ErrorKind::HttpStatus,
             Self::RpcStatus { .. } => ErrorKind::RpcStatus,
