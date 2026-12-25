@@ -68,7 +68,7 @@ fn sanitize_string(kind: FixtureKind, key: Option<&str>, text: &mut String) {
         Some("id") if kind == FixtureKind::Reviews => Some("example-review-id"),
         Some("title") if kind == FixtureKind::Reviews => Some("Example Review"),
         Some("title") => Some("Example App"),
-        Some("developer" | "name") => Some("Example Developer"),
+        Some("developer" | "name" | "author_name") => Some("Example Developer"),
         Some("developer_id") => Some("1000000000000000001"),
         Some("user_name") => Some("Example User"),
         Some("description" | "original_description") => Some("Example application description."),

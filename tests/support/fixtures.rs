@@ -520,9 +520,17 @@ pub(crate) fn reviews_rpc() -> String {
     set_path(&mut review, &[4], json!("Example review"));
     set_path(&mut review, &[5, 0], json!(1_600_000_000));
     set_path(&mut review, &[6], json!(7));
+    set_path(&mut review, &[7, 0], json!("Example Developer"));
     set_path(&mut review, &[7, 1], json!("Example reply"));
     set_path(&mut review, &[7, 2, 0], json!(1_600_000_001));
     set_path(&mut review, &[10], json!("1.0.0"));
+    set_path(
+        &mut review,
+        &[12, 0],
+        json!([["vaf_example", [1]], ["vaf_example_scale", null, [4]]]),
+    );
+    set_path(&mut review, &[14], json!([true, false]));
+    set_path(&mut review, &[16], json!(2));
     rpc("UsvDTd", json!([[review], [null, "NEXT_REVIEW_TOKEN"]]))
 }
 

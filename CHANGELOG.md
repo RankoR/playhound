@@ -86,6 +86,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Add `target_sdk`, `min_sdk`, `countries`, `wear_os`, and `pc_version` to
   `AppDetails`: the API levels, the countries where the application is offered,
   the support for watches, and the version for computers with its requirements.
+- `ReviewQuery` and `playhound reviews` filter reviews by score, sentiment,
+  device type, keyword, device codename, and application version code. Filter
+  pairs that Google does not combine fail validation.
+- `Review` has the device type, an edit mark, and the answers to Google's
+  questions, and `DeveloperReply` has the name of the developer.
 
 ## [0.2.0] - 2026-12-25
 

@@ -3,8 +3,8 @@ use std::{num::NonZeroU32, process::ExitCode, time::Duration};
 use clap::{Args, Parser, Subcommand};
 use playhound::{
     AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection,
-    DeveloperAppsQuery, Error, ErrorKind, ListQuery, Locale, PriceFilter, Proxy, RetryPolicy,
-    ReviewQuery, ReviewSort, SearchQuery, SimilarQuery,
+    DeveloperAppsQuery, DeviceType, Error, ErrorKind, ListQuery, Locale, PriceFilter, Proxy,
+    RetryPolicy, ReviewQuery, ReviewSentiment, ReviewSort, SearchQuery, SimilarQuery,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -105,6 +105,8 @@ enum Command {
         page_token: Option<String>,
         #[arg(long, default_value_t = 1)]
         pages: usize,
+        #[command(flatten)]
+        filters: ReviewFilters,
     },
     /// List similar applications, or others of the same developer.
     Similar {
@@ -137,6 +139,52 @@ enum Command {
         #[arg(long, default_value_t = 5)]
         limit: usize,
     },
+}
+
+#[derive(Debug, Args)]
+struct ReviewFilters {
+    /// Only reviews with this number of stars, from 1 through 5.
+    #[arg(long)]
+    score: Option<u8>,
+    /// Only Google's selection of positive or critical reviews.
+    #[arg(long, value_parser = parse_sentiment)]
+    sentiment: Option<ReviewSentiment>,
+    /// Only reviews written on this kind of device.
+    #[arg(long, value_parser = parse_device_type)]
+    device_type: Option<DeviceType>,
+    /// Only reviews that contain this word or phrase. Works only with `--country us`.
+    #[arg(long)]
+    keyword: Option<String>,
+    /// Only reviews written on the device model with this Android codename.
+    #[arg(long)]
+    device_codename: Option<String>,
+    /// Only reviews written for the build with this Android version code.
+    #[arg(long)]
+    app_version_code: Option<u32>,
+}
+
+impl ReviewFilters {
+    fn apply(&self, mut query: ReviewQuery) -> ReviewQuery {
+        if let Some(score) = self.score {
+            query = query.score(score);
+        }
+        if let Some(sentiment) = self.sentiment {
+            query = query.sentiment(sentiment);
+        }
+        if let Some(device_type) = self.device_type {
+            query = query.device_type(device_type);
+        }
+        if let Some(keyword) = &self.keyword {
+            query = query.keyword(keyword);
+        }
+        if let Some(codename) = &self.device_codename {
+            query = query.device_codename(codename);
+        }
+        if let Some(version_code) = self.app_version_code {
+            query = query.app_version_code(version_code);
+        }
+        query
+    }
 }
 
 pub(crate) async fn main_entry() -> ExitCode {
@@ -227,6 +275,7 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             page_size,
             page_token,
             pages,
+            filters,
         } => {
             if *pages == 0 {
                 return Err(Error::InvalidInput {
@@ -241,7 +290,8 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             let mut all = Vec::new();
             let mut seen = std::collections::HashSet::new();
             for _ in 0..*pages {
-                let mut request = ReviewQuery::new(app_id).sort(*sort).page_size(*page_size);
+                let mut request =
+                    filters.apply(ReviewQuery::new(app_id).sort(*sort).page_size(*page_size));
                 if let Some(value) = token.take() {
                     request = request.page_token(value);
                 }
@@ -599,6 +649,26 @@ fn parse_age(value: &str) -> Result<AgeRange, String> {
         "six-to-eight" | "6-8" => Ok(AgeRange::SixToEight),
         "nine-and-up" | "9+" => Ok(AgeRange::NineAndUp),
         _ => Err("expected five-and-under, six-to-eight, or nine-and-up".into()),
+    }
+}
+fn parse_sentiment(value: &str) -> Result<ReviewSentiment, String> {
+    match value.to_ascii_lowercase().as_str() {
+        "positive" => Ok(ReviewSentiment::Positive),
+        "critical" => Ok(ReviewSentiment::Critical),
+        _ => Err("expected positive or critical".into()),
+    }
+}
+fn parse_device_type(value: &str) -> Result<DeviceType, String> {
+    match value.to_ascii_lowercase().as_str() {
+        "phone" => Ok(DeviceType::Phone),
+        "tablet" => Ok(DeviceType::Tablet),
+        "watch" => Ok(DeviceType::Watch),
+        "chromebook" => Ok(DeviceType::Chromebook),
+        "tv" => Ok(DeviceType::Tv),
+        "car" => Ok(DeviceType::Car),
+        "pc" => Ok(DeviceType::Pc),
+        "xr" => Ok(DeviceType::Xr),
+        _ => Err("expected phone, tablet, watch, chromebook, tv, car, pc, or xr".into()),
     }
 }
 

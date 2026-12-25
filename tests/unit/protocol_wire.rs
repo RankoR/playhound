@@ -173,3 +173,70 @@ fn developer_calls_name_an_item_of_the_developer_type() {
         )]
     );
 }
+
+fn sent_filters(query: &ReviewQuery) -> Value {
+    let app_id = AppId::new("com.example.app").unwrap();
+    let (rpc_id, arguments) = &rpc_calls(&review_request(query, &app_id, &Locale::default()))[0];
+    assert_eq!(rpc_id, "UsvDTd");
+    arguments[2][4].clone()
+}
+
+#[test]
+fn review_filters_take_their_places_in_the_call() {
+    let query = ReviewQuery::new("com.example.app");
+    let query = query
+        .score(4)
+        .device_codename("example")
+        .app_version_code(2_100_000_000);
+    assert_eq!(
+        sent_filters(&query),
+        json!([
+            null,
+            4,
+            "example",
+            2_100_000_000,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null
+        ])
+    );
+    let query = ReviewQuery::new("com.example.app")
+        .sentiment(ReviewSentiment::Critical)
+        .device_type(DeviceType::Tablet)
+        .keyword("a \"word\"");
+    assert_eq!(
+        sent_filters(&query),
+        json!([null, null, null, null, null, null, 2, null, 3, "a \"word\""])
+    );
+    let positive = ReviewQuery::new("com.example.app").sentiment(ReviewSentiment::Positive);
+    assert_eq!(sent_filters(&positive)[6], 1);
+}
+
+#[test]
+fn every_device_type_has_its_review_filter_number() {
+    for (device_type, number) in [
+        (DeviceType::Phone, 2),
+        (DeviceType::Tablet, 3),
+        (DeviceType::Watch, 4),
+        (DeviceType::Chromebook, 5),
+        (DeviceType::Tv, 6),
+        (DeviceType::Car, 7),
+        (DeviceType::Pc, 8),
+        (DeviceType::Xr, 9),
+    ] {
+        let query = ReviewQuery::new("com.example.app").device_type(device_type);
+        assert_eq!(sent_filters(&query)[8], number);
+    }
+}
+
+#[test]
+fn a_review_continuation_repeats_the_filters() {
+    let first = ReviewQuery::new("com.example.app").score(1).keyword("word");
+    let next = first
+        .clone()
+        .page_token(crate::PageToken::new("TOKEN").unwrap());
+    assert_eq!(sent_filters(&next), sent_filters(&first));
+}

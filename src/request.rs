@@ -1,5 +1,6 @@
 use crate::{
-    AgeRange, AppCluster, AppId, Category, Collection, Locale, PageToken, PriceFilter, ReviewSort,
+    AgeRange, AppCluster, AppId, Category, Collection, DeviceType, Locale, PageToken, PriceFilter,
+    ReviewSentiment, ReviewSort,
 };
 
 /// Request for complete application details.
@@ -160,6 +161,12 @@ pub struct ReviewQuery {
     pub(crate) sort: ReviewSort,
     pub(crate) page_size: usize,
     pub(crate) page_token: Option<PageToken>,
+    pub(crate) score: Option<u8>,
+    pub(crate) sentiment: Option<ReviewSentiment>,
+    pub(crate) device_type: Option<DeviceType>,
+    pub(crate) keyword: Option<String>,
+    pub(crate) device_codename: Option<String>,
+    pub(crate) app_version_code: Option<u32>,
     pub(crate) locale: Option<Locale>,
 }
 impl ReviewQuery {
@@ -170,6 +177,12 @@ impl ReviewQuery {
             sort: ReviewSort::Newest,
             page_size: 100,
             page_token: None,
+            score: None,
+            sentiment: None,
+            device_type: None,
+            keyword: None,
+            device_codename: None,
+            app_version_code: None,
             locale: None,
         }
     }
@@ -185,10 +198,69 @@ impl ReviewQuery {
     }
     /// Continues from an opaque token returned by an earlier page.
     ///
-    /// Keep the sort order of the earlier page: Google Play rejects a token
-    /// that was issued for another order.
+    /// Keep the sort order and all filters of the earlier page. Google Play
+    /// rejects a token that was issued for another order. The token does not
+    /// hold the filters: without them the next page is not filtered.
     pub fn page_token(mut self, page_token: PageToken) -> Self {
         self.page_token = Some(page_token);
+        self
+    }
+    /// Keeps reviews with this number of stars, from 1 through 5.
+    ///
+    /// It cannot be combined with [`sentiment`](Self::sentiment).
+    pub fn score(mut self, score: u8) -> Self {
+        self.score = Some(score);
+        self
+    }
+    /// Keeps Google's selection of positive or critical reviews.
+    ///
+    /// It cannot be combined with [`score`](Self::score).
+    pub fn sentiment(mut self, sentiment: ReviewSentiment) -> Self {
+        self.sentiment = Some(sentiment);
+        self
+    }
+    /// Keeps reviews written on one kind of device.
+    ///
+    /// It cannot be combined with [`device_codename`](Self::device_codename).
+    pub fn device_type(mut self, device_type: DeviceType) -> Self {
+        self.device_type = Some(device_type);
+        self
+    }
+    /// Keeps reviews that contain a word or phrase, in any inflected form.
+    ///
+    /// Google searches reviews only for the country `us`, so another country is
+    /// invalid input. The language of the locale still selects the reviews: use
+    /// `de` with `us` for German ones.
+    ///
+    /// A page can hold fewer reviews than requested, and Google changes the
+    /// text slightly, for example it can drop emoji. A score or sentiment next
+    /// to a keyword can match an earlier version of an edited review, so check
+    /// [`Review::score`](crate::Review::score). The keyword cannot be combined
+    /// with [`ReviewSort::Rating`] or with
+    /// [`app_version_code`](Self::app_version_code).
+    pub fn keyword(mut self, keyword: impl Into<String>) -> Self {
+        self.keyword = Some(keyword.into());
+        self
+    }
+    /// Keeps reviews written on one device model.
+    ///
+    /// The value is the case-sensitive codename that Android reports as
+    /// `Build.DEVICE`, for example `oriole`, and not the name on the box. An
+    /// unknown codename gives an empty page. It cannot be combined with
+    /// [`device_type`](Self::device_type).
+    pub fn device_codename(mut self, codename: impl Into<String>) -> Self {
+        self.device_codename = Some(codename.into());
+        self
+    }
+    /// Keeps reviews written for one build of the application.
+    ///
+    /// The value is the Android `versionCode`. [`Review::app_version`] holds the
+    /// version name instead. It cannot be combined with
+    /// [`keyword`](Self::keyword).
+    ///
+    /// [`Review::app_version`]: crate::Review::app_version
+    pub fn app_version_code(mut self, version_code: u32) -> Self {
+        self.app_version_code = Some(version_code);
         self
     }
     /// Overrides the client locale.
@@ -384,7 +456,7 @@ pub(crate) fn validate_limit(field: &'static str, value: usize) -> crate::Result
 /// Largest review page the storefront accepts; one more is rejected.
 const MAX_REVIEW_PAGE_SIZE: usize = 4500;
 
-pub(crate) fn validate_review_page_size(value: usize) -> crate::Result<()> {
+fn validate_review_page_size(value: usize) -> crate::Result<()> {
     if (1..=MAX_REVIEW_PAGE_SIZE).contains(&value) {
         Ok(())
     } else {
@@ -393,4 +465,59 @@ pub(crate) fn validate_review_page_size(value: usize) -> crate::Result<()> {
             format!("must be between 1 and {MAX_REVIEW_PAGE_SIZE}"),
         ))
     }
+}
+
+pub(crate) fn validate_review_query(query: &ReviewQuery, locale: &Locale) -> crate::Result<AppId> {
+    let app_id = validate_app_id(&query.app_id)?;
+    validate_review_page_size(query.page_size)?;
+    if query.score.is_some_and(|score| !(1..=5).contains(&score)) {
+        return Err(crate::Error::invalid(
+            "review score",
+            "must be between 1 and 5",
+        ));
+    }
+    if let Some(keyword) = &query.keyword {
+        validate_nonempty("review keyword", keyword)?;
+        // For any other country Google sends an empty list, which would look
+        // like a search without matches.
+        if locale.country.as_str() != "us" {
+            return Err(crate::Error::invalid(
+                "review keyword",
+                "works only with the country us; the language selects the reviews",
+            ));
+        }
+    }
+    if let Some(codename) = &query.device_codename {
+        validate_nonempty("device codename", codename)?;
+    }
+    if query
+        .app_version_code
+        .is_some_and(|code| code == 0 || i32::try_from(code).is_err())
+    {
+        return Err(crate::Error::invalid(
+            "app version code",
+            "must be nonzero and fit in a signed 32-bit wire value",
+        ));
+    }
+    validate_review_filter_pairs(query)?;
+    Ok(app_id)
+}
+
+/// Rejects the pairs that Google does not combine. It refuses the first one. In
+/// the others it silently ignores one filter, so the answer would hold reviews
+/// that the caller excluded.
+fn validate_review_filter_pairs(query: &ReviewQuery) -> crate::Result<()> {
+    let keyword = query.keyword.is_some();
+    let conflict = if keyword && query.sort == ReviewSort::Rating {
+        "a keyword cannot be combined with the rating order"
+    } else if keyword && query.app_version_code.is_some() {
+        "a keyword cannot be combined with an app version code"
+    } else if query.score.is_some() && query.sentiment.is_some() {
+        "a score cannot be combined with a sentiment"
+    } else if query.device_codename.is_some() && query.device_type.is_some() {
+        "a device codename cannot be combined with a device type"
+    } else {
+        return Ok(());
+    };
+    Err(crate::Error::invalid("review filters", conflict))
 }

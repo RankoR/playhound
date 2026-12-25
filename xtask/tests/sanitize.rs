@@ -67,9 +67,14 @@ fn replaces_review_identity_text_and_version_metadata() {
         "title": "Real review title",
         "text": "Real review body",
         "app_version": "99.0.123",
-        "date": "2026-07-18T12:00:00Z"
+        "date": "2026-07-18T12:00:00Z",
+        "developer_reply": {"author_name": "Real Developer"}
     });
     let output = sanitize(FixtureKind::Reviews, input).unwrap();
+    assert_eq!(
+        output["developer_reply"]["author_name"],
+        "Example Developer"
+    );
     assert_eq!(output["id"], "example-review-id");
     assert_eq!(output["user_name"], "Example User");
     assert_eq!(output["title"], "Example Review");

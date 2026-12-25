@@ -22,11 +22,11 @@ pub use client::{Client, ClientBuilder};
 pub use config::{Proxy, RetryPolicy};
 pub use error::{Error, ErrorKind, Result};
 pub use model::{
-    AgeRange, AppCluster, AppDetails, AppId, AppOverview, Availability, Category, Collection,
-    Country, DataCategory, DataPurpose, DataSafety, DataType, DeclaredData, DescriptionTranslation,
-    Developer, DeveloperReply, Language, Locale, Money, Page, PageToken, PcVersion,
-    PermissionGroup, PriceFilter, RatingHistogram, Review, ReviewSort, Sale, SigningCertificate,
-    SystemRequirement, WearOsSupport,
+    AgeRange, AnswerValue, AppCluster, AppDetails, AppId, AppOverview, Availability, Category,
+    Collection, Country, DataCategory, DataPurpose, DataSafety, DataType, DeclaredData,
+    DescriptionTranslation, Developer, DeveloperReply, DeviceType, Language, Locale, Money, Page,
+    PageToken, PcVersion, PermissionGroup, PriceFilter, RatingHistogram, Review, ReviewAnswer,
+    ReviewSentiment, ReviewSort, Sale, SigningCertificate, SystemRequirement, WearOsSupport,
 };
 pub use request::{
     AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, ListQuery, ReviewQuery,

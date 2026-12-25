@@ -301,3 +301,51 @@ async fn rejected_review_call_reports_the_rpc_status() {
         .unwrap_err();
     assert!(matches!(error, Error::RpcStatus { code: 5, .. }));
 }
+
+#[tokio::test]
+async fn invalid_review_filters_never_reach_transport() {
+    let query = || ReviewQuery::new("com.example.app");
+    let transport = FakeTransport::new([]);
+    let client = Client::with_test_transport(transport.clone());
+    for request in [
+        query().score(0),
+        query().score(6),
+        query().keyword(" "),
+        query().device_codename(""),
+        query().app_version_code(0),
+        query().app_version_code(u32::MAX),
+        query()
+            .keyword("word")
+            .locale(Locale::new("de", "de").unwrap()),
+        // Pairs that Google refuses or answers without one of the filters.
+        query().keyword("word").sort(crate::ReviewSort::Rating),
+        query().keyword("word").app_version_code(1),
+        query().score(5).sentiment(crate::ReviewSentiment::Positive),
+        query()
+            .device_codename("example")
+            .device_type(crate::DeviceType::Phone),
+    ] {
+        let error = client.reviews(request).await.unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn keyword_reviews_have_plain_text() {
+    let review = serde_json::json!([
+        "example-id",
+        ["Example User"],
+        4,
+        null,
+        "<b>Good</b> &amp; fast"
+    ]);
+    let body = crate::test_support::fixtures::rpc("UsvDTd", serde_json::json!([[review]]));
+    let transport = FakeTransport::new([ok(body)]);
+    let client = Client::with_test_transport(transport);
+    let page = client
+        .reviews(ReviewQuery::new("com.example.app").keyword("good"))
+        .await
+        .unwrap();
+    assert_eq!(page.items[0].text.as_deref(), Some("Good & fast"));
+}
