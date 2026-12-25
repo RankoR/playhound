@@ -669,8 +669,8 @@ comparison and storage.
 
 ### Reviews and pages
 
-`Review` includes the review ID, user display information, timestamp, score,
-title/body, optional `DeveloperReply`, application version, and helpful-vote
+`Review` includes the review ID, user display information, time of the last edit,
+score, title/body, optional `DeveloperReply`, application version, and helpful-vote
 count.
 
 `Page<T>` contains:

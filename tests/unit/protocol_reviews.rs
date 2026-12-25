@@ -4,6 +4,7 @@ use super::*;
 fn parses_review_page_and_reply() {
     let page = parse_reviews(&crate::test_support::fixtures::reviews_rpc()).unwrap();
     assert_eq!(page.items[0].user_name, "Example User");
+    assert_eq!(page.items[0].title.as_deref(), Some("Example title"));
     assert_eq!(
         page.items[0].developer_reply.as_ref().unwrap().text,
         "Example reply"
@@ -42,4 +43,15 @@ fn reads_reviews_from_a_folded_answer() {
     let page = parse_reviews(&crate::test_support::fixtures::rpc("UsvDTd", inner)).unwrap();
     assert_eq!(page.items[0].score, 4);
     assert_eq!(page.next_page_token.unwrap().expose(), "NEXT_REVIEW_TOKEN");
+}
+
+#[test]
+fn review_without_a_title_has_none() {
+    for title in [serde_json::Value::Null, serde_json::json!("")] {
+        let review = serde_json::json!(["example-id", ["Example User"], 4, title, "Text"]);
+        let body = crate::test_support::fixtures::rpc("UsvDTd", serde_json::json!([[review]]));
+        let page = parse_reviews(&body).unwrap();
+        assert_eq!(page.items[0].title, None);
+        assert_eq!(page.items[0].text.as_deref(), Some("Text"));
+    }
 }
