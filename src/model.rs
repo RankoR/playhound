@@ -9,12 +9,14 @@ use crate::{Error, Result};
 mod compatibility;
 mod data_safety;
 mod labels;
+mod legal;
 mod permissions;
 mod signing;
 
 pub use compatibility::{PcVersion, SystemRequirement, WearOsSupport};
 pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
 pub use labels::{ChartRank, ChildrenAudience, Tag, TeacherNote};
+pub use legal::DeveloperLegalInfo;
 pub use permissions::PermissionGroup;
 pub use signing::SigningCertificate;
 
@@ -623,6 +625,14 @@ pub struct AppDetails {
     /// Whether the listing has the badge for applications of a government.
     #[serde(default)]
     pub is_government: Option<bool>,
+    /// Developer contact phone number.
+    #[serde(default)]
+    pub developer_phone: Option<String>,
+    /// Legal identity of the developer. Its address is the same as
+    /// [`developer_address`](Self::developer_address) unless Google sends
+    /// another contact address.
+    #[serde(default)]
+    pub developer_legal: Option<DeveloperLegalInfo>,
     /// Whether the details come from the page of the website.
     ///
     /// PlayHound reads that page when Google refuses the details call. The page

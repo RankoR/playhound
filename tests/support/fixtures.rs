@@ -82,6 +82,17 @@ pub(crate) fn app_root() -> Value {
     set_path(&mut root, &[69, 1, 0], json!("developer@example.invalid"));
     set_path(&mut root, &[69, 0, 5, 2], json!("https://example.invalid"));
     set_path(&mut root, &[69, 2, 0], json!("Example address"));
+    set_path(&mut root, &[69, 3], json!("+10000000001"));
+    set_path(
+        &mut root,
+        &[69, 4],
+        json!([
+            "Example Corp",
+            ["legal@example.invalid"],
+            ["1 Example Way\nExample City"],
+            "+10000000002"
+        ]),
+    );
     set_path(
         &mut root,
         &[99, 0, 5, 2],

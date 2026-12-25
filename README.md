@@ -1012,7 +1012,8 @@ metadata:
 - availability, including pre-registration, and declarations about in-app
   purchases and ads;
 - required Android version;
-- developer page, email, website, address, and privacy policy;
+- developer page, email, website, address, phone, and privacy policy;
+- legal name, email, address, and phone of the developer;
 - genre ID;
 - release date and update timestamp;
 - version and recent changes;
