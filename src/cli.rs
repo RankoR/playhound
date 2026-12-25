@@ -1,4 +1,9 @@
-use std::{num::NonZeroU32, process::ExitCode, time::Duration};
+use std::{
+    io::{self, Write},
+    num::NonZeroU32,
+    process::ExitCode,
+    time::Duration,
+};
 
 use clap::{Args, Parser, Subcommand};
 use playhound::{
@@ -236,12 +241,12 @@ pub(crate) async fn main_entry() -> ExitCode {
         Ok(client) => match execute(&client, &cli.command, cli.global.json).await {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
-                print_error(&error, cli.global.json);
+                print_error(io::stderr(), &error, cli.global.json);
                 exit_code(&error)
             }
         },
         Err(error) => {
-            print_error(&error, cli.global.json);
+            print_error(io::stderr(), &error, cli.global.json);
             exit_code(&error)
         }
     }
@@ -363,7 +368,7 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
         Command::Developer { developer_id } => output(
             &client.developer(developer_id.as_str()).await?,
             json_output,
-            |developer| developer_human(developer.as_ref()),
+            |out, developer| developer_human(out, developer.as_ref()),
         ),
         Command::DeveloperApps {
             developer_id,
@@ -378,7 +383,7 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
         Command::Review { app_id, review_id } => output(
             &client.review(app_id, review_id).await?,
             json_output,
-            |review| reviews_human(std::slice::from_ref(review)),
+            |out, review| reviews_human(out, std::slice::from_ref(review)),
         ),
         Command::ReviewHistory { app_id, review_id } => output_slice(
             &client.review_history(app_id, review_id).await?,
@@ -489,25 +494,9 @@ async fn check_all(
     });
     check!("suggestions", client.suggestions(query));
     if json_output {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(&Value::Object(report)).expect("JSON serialization")
-        );
+        output_json(&report)?;
     } else {
-        for (name, result) in &report {
-            let status = if result["ok"].as_bool() == Some(true) {
-                "OK"
-            } else {
-                "FAILED"
-            };
-            println!("{name:14} {status}");
-            if status == "FAILED" {
-                println!(
-                    "               {}",
-                    result["error"].as_str().unwrap_or("unknown error")
-                );
-            }
-        }
+        print_to(io::stdout().lock(), |out| report_human(out, &report));
     }
     if failed {
         Err(Error::UnexpectedResponse {
@@ -517,6 +506,18 @@ async fn check_all(
     } else {
         Ok(())
     }
+}
+
+fn report_human(out: &mut dyn Write, report: &serde_json::Map<String, Value>) -> io::Result<()> {
+    for (name, result) in report {
+        if result["ok"].as_bool() == Some(true) {
+            writeln!(out, "{name:14} OK")?;
+        } else {
+            let error = result["error"].as_str().unwrap_or("unknown error");
+            writeln!(out, "{name:14} FAILED\n               {error}")?;
+        }
+    }
+    Ok(())
 }
 
 /// The developer checks take their ID from the application details. Without one
@@ -532,60 +533,81 @@ fn checked_developer_id(
     })
 }
 
-fn output<T: Serialize>(value: &T, json_output: bool, human: fn(&T)) -> playhound::Result<()> {
+fn output<T: Serialize>(
+    value: &T,
+    json_output: bool,
+    human: fn(&mut dyn Write, &T) -> io::Result<()>,
+) -> playhound::Result<()> {
     if json_output {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(value).map_err(|error| Error::Parse {
-                operation: "CLI JSON",
-                message: error.to_string()
-            })?
-        );
-    } else {
-        human(value);
+        return output_json(value);
     }
+    print_to(io::stdout().lock(), |out| human(out, value));
     Ok(())
 }
 
 fn output_slice<T: Serialize>(
     value: &[T],
     json_output: bool,
-    human: fn(&[T]),
+    human: fn(&mut dyn Write, &[T]) -> io::Result<()>,
 ) -> playhound::Result<()> {
     if json_output {
-        println!(
-            "{}",
-            serde_json::to_string_pretty(value).map_err(|error| Error::Parse {
-                operation: "CLI JSON",
-                message: error.to_string()
-            })?
-        );
-    } else {
-        human(value);
+        return output_json(value);
     }
+    print_to(io::stdout().lock(), |out| human(out, value));
     Ok(())
 }
 
-fn app_human(app: &playhound::AppDetails) {
-    println!("{} ({})", app.overview.title, app.overview.app_id);
+fn output_json<T: Serialize + ?Sized>(value: &T) -> playhound::Result<()> {
+    let text = serde_json::to_string_pretty(value).map_err(|error| Error::Parse {
+        operation: "CLI JSON",
+        message: error.to_string(),
+    })?;
+    print_to(io::stdout().lock(), |out| writeln!(out, "{text}"));
+    Ok(())
+}
+
+/// Writes the output of a command through a buffer.
+///
+/// A reader that has enough, such as `head`, closes the pipe. That ends the
+/// output without an error.
+///
+/// # Panics
+///
+/// Panics when the output cannot be written for another reason, such as a full
+/// disk. `println!` does the same.
+fn print_to(target: impl Write, write: impl FnOnce(&mut dyn Write) -> io::Result<()>) {
+    let mut out = io::BufWriter::new(target);
+    if let Err(error) = write(&mut out).and_then(|()| out.flush()) {
+        assert!(
+            error.kind() == io::ErrorKind::BrokenPipe,
+            "failed to write the output: {error}"
+        );
+    }
+}
+
+fn app_human(out: &mut dyn Write, app: &playhound::AppDetails) -> io::Result<()> {
+    writeln!(out, "{} ({})", app.overview.title, app.overview.app_id)?;
     if let Some(developer) = &app.overview.developer {
-        println!("Developer: {developer}");
+        writeln!(out, "Developer: {developer}")?;
     }
     if let Some(score) = app.overview.score {
-        println!("Score:     {score:.2}");
+        writeln!(out, "Score:     {score:.2}")?;
     }
     if let Some(installs) = &app.overview.installs_text {
-        println!("Installs:  {installs}");
+        writeln!(out, "Installs:  {installs}")?;
     }
     match app.availability {
-        Some(Availability::PreRegistration) => println!("Status:    pre-registration"),
-        Some(Availability::Unavailable) => println!("Status:    not available in this country"),
+        Some(Availability::PreRegistration) => writeln!(out, "Status:    pre-registration")?,
+        Some(Availability::Unavailable) => {
+            writeln!(out, "Status:    not available in this country")?;
+        }
         Some(Availability::Available) => {}
-        _ => println!("Status:    unknown"),
+        _ => writeln!(out, "Status:    unknown")?,
     }
     if let Some(version) = &app.version {
-        println!("Version:   {version}");
+        writeln!(out, "Version:   {version}")?;
     }
+    Ok(())
 }
 
 /// One entry of the `apps` output, in the shape of a `check-all` entry.
@@ -623,151 +645,170 @@ fn first_failure<T>(results: Vec<playhound::Result<T>>) -> playhound::Result<()>
         .map_or(Ok(()), Err)
 }
 
-fn lookups_human(lookups: &[AppLookup<'_>]) {
+fn lookups_human(out: &mut dyn Write, lookups: &[AppLookup<'_>]) -> io::Result<()> {
     for lookup in lookups {
         match (lookup.value, &lookup.error) {
-            (Some(app), _) => app_human(app),
-            (None, error) => println!(
+            (Some(app), _) => app_human(out, app)?,
+            (None, error) => writeln!(
+                out,
                 "{}: {}",
                 lookup.app_id,
                 error.as_deref().unwrap_or("unknown error")
-            ),
+            )?,
         }
     }
+    Ok(())
 }
 
-fn apps_human(apps: &[playhound::AppOverview]) {
+fn apps_human(out: &mut dyn Write, apps: &[playhound::AppOverview]) -> io::Result<()> {
     for (index, app) in apps.iter().enumerate() {
-        println!("{:>3}. {} ({})", index + 1, app.title, app.app_id);
+        writeln!(out, "{:>3}. {} ({})", index + 1, app.title, app.app_id)?;
         if let Some(developer) = &app.developer {
-            println!("     {developer}");
+            writeln!(out, "     {developer}")?;
         }
     }
+    Ok(())
 }
 
-fn developer_human(developer: Option<&playhound::Developer>) {
+fn developer_human(
+    out: &mut dyn Write,
+    developer: Option<&playhound::Developer>,
+) -> io::Result<()> {
     let Some(developer) = developer else {
-        println!("No developer profile");
-        return;
+        return writeln!(out, "No developer profile");
     };
-    println!("{} ({})", developer.name, developer.developer_id);
-    println!("Page:      {}", developer.store_url);
+    writeln!(out, "{} ({})", developer.name, developer.developer_id)?;
+    writeln!(out, "Page:      {}", developer.store_url)?;
     if let Some(website) = &developer.website {
-        println!("Website:   {website}");
+        writeln!(out, "Website:   {website}")?;
     }
     if let Some(description) = &developer.description {
-        println!("{description}");
+        writeln!(out, "{description}")?;
     }
+    Ok(())
 }
 
-fn reviews_human(reviews: &[playhound::Review]) {
+fn reviews_human(out: &mut dyn Write, reviews: &[playhound::Review]) -> io::Result<()> {
     for review in reviews {
-        println!(
+        writeln!(
+            out,
             "[{}/5] {}: {}{}",
             review.score,
             review.user_name,
             title_prefix(review.title.as_deref()),
             review.text.as_deref().unwrap_or("")
-        );
+        )?;
     }
+    Ok(())
 }
 
 fn title_prefix(title: Option<&str>) -> String {
     title.map_or_else(String::new, |title| format!("{title} - "))
 }
 
-fn versions_human(versions: &[playhound::ReviewVersion]) {
+fn versions_human(out: &mut dyn Write, versions: &[playhound::ReviewVersion]) -> io::Result<()> {
     for version in versions {
         let date = version
             .date
             .map_or_else(|| "unknown date".to_owned(), |date| date.to_string());
-        println!(
+        writeln!(
+            out,
             "[{}/5] {date}: {}{}",
             version.score,
             title_prefix(version.title.as_deref()),
             version.text.as_deref().unwrap_or("")
-        );
+        )?;
     }
+    Ok(())
 }
 
-fn events_human(events: &[playhound::AppEvent]) {
+fn events_human(out: &mut dyn Write, events: &[playhound::AppEvent]) -> io::Result<()> {
     for event in events {
         let kind = event.kind_text.as_deref().unwrap_or("Unknown");
-        println!("[{kind}] {}", event.title);
+        writeln!(out, "[{kind}] {}", event.title)?;
         if let (Some(start), Some(end)) = (event.start, event.end) {
-            println!("     {start} to {end}");
+            writeln!(out, "     {start} to {end}")?;
         }
     }
+    Ok(())
 }
 
-fn stories_human(stories: &[playhound::EditorialStory]) {
+fn stories_human(out: &mut dyn Write, stories: &[playhound::EditorialStory]) -> io::Result<()> {
     for story in stories {
-        println!("{}", story.title);
+        writeln!(out, "{}", story.title)?;
         if let Some(subtitle) = &story.subtitle {
-            println!("     {subtitle}");
+            writeln!(out, "     {subtitle}")?;
         }
-        println!("     {}", story.url);
+        writeln!(out, "     {}", story.url)?;
     }
+    Ok(())
 }
 
-fn suggestions_human(values: &[String]) {
+fn suggestions_human(out: &mut dyn Write, values: &[String]) -> io::Result<()> {
     for value in values {
-        println!("{value}");
+        writeln!(out, "{value}")?;
     }
+    Ok(())
 }
 
-fn sitemap_files_human(files: &[SitemapFile]) {
+fn sitemap_files_human(out: &mut dyn Write, files: &[SitemapFile]) -> io::Result<()> {
     for file in files {
-        println!("{file}");
+        writeln!(out, "{file}")?;
     }
+    Ok(())
 }
 
-fn sitemap_entries_human(entries: &[SitemapEntry]) {
+fn sitemap_entries_human(out: &mut dyn Write, entries: &[SitemapEntry]) -> io::Result<()> {
     for entry in entries {
         match &entry.app_id {
-            Some(app_id) => println!("{:?}: {app_id}", entry.kind),
-            None => println!("{:?}: {}", entry.kind, entry.url),
+            Some(app_id) => writeln!(out, "{:?}: {app_id}", entry.kind)?,
+            None => writeln!(out, "{:?}: {}", entry.kind, entry.url)?,
         }
     }
+    Ok(())
 }
 
-fn categories_human(categories: &[playhound::CategoryInfo]) {
+fn categories_human(out: &mut dyn Write, categories: &[playhound::CategoryInfo]) -> io::Result<()> {
     for info in categories {
-        println!("{:<24} {}", info.category.as_str(), info.name);
+        writeln!(out, "{:<24} {}", info.category.as_str(), info.name)?;
     }
+    Ok(())
 }
 
-fn home_human(rows: &[HomeRow]) {
+fn home_human(out: &mut dyn Write, rows: &[HomeRow]) -> io::Result<()> {
     for row in rows {
-        println!("{}", row.title);
-        apps_human(&row.apps);
+        writeln!(out, "{}", row.title)?;
+        apps_human(out, &row.apps)?;
     }
+    Ok(())
 }
 
-fn devices_human(devices: &[playhound::DeviceDetails]) {
+fn devices_human(out: &mut dyn Write, devices: &[playhound::DeviceDetails]) -> io::Result<()> {
     for details in devices {
         let device = format!("{:?}:", details.device);
         let score = details
             .score
             .map_or_else(|| "no rating".to_owned(), |score| format!("{score:.2}"));
         let screenshots = details.screenshot_urls.len();
-        print!("{device:12} {score}, screenshots: {screenshots}");
+        write!(out, "{device:12} {score}, screenshots: {screenshots}")?;
         for integration in &details.integrations {
-            print!(", {}", integration.name);
+            write!(out, ", {}", integration.name)?;
         }
-        println!();
+        writeln!(out)?;
     }
+    Ok(())
 }
 
-fn print_error(error: &Error, json_output: bool) {
-    if json_output {
-        eprintln!(
-            "{}",
-            json!({"ok": false, "error": error.to_string(), "kind": format!("{:?}", error.kind())})
-        );
+/// Reports a failure. The exit status tells it too, so it does not matter
+/// whether somebody still reads the text.
+fn print_error(mut target: impl Write, error: &Error, json_output: bool) {
+    let _ = if json_output {
+        let kind = format!("{:?}", error.kind());
+        let value = json!({"ok": false, "error": error.to_string(), "kind": kind});
+        writeln!(target, "{value}")
     } else {
-        eprintln!("error: {error}");
-    }
+        writeln!(target, "error: {error}")
+    };
 }
 
 fn exit_code(error: &Error) -> ExitCode {
@@ -796,6 +837,8 @@ fn init_tracing(verbosity: u8) {
                 .unwrap_or_else(|_| fallback.into()),
         )
         .with_writer(std::io::stderr)
+        // Otherwise a closed standard error output ends the program with a panic.
+        .log_internal_errors(false)
         .try_init();
 }
 

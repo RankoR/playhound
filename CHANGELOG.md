@@ -125,6 +125,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Add `Client::device_details` and `playhound devices`, which read the rating,
   the screenshots, and integrations such as Android Auto or Health Connect for
   each type of device.
+- The command line ends normally when the reader of its output stops early, as in
+  `playhound sitemap-index | head`. It panicked with exit status 101. A failed
+  command keeps its exit status when nobody reads its error message.
 
 ## [0.2.0] - 2026-12-25
 
