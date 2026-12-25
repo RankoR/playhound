@@ -67,7 +67,7 @@ and revokes it after the job.
 7. Create an annotated tag that exactly matches the manifest version:
 
    ```text
-   git tag -s vX.Y.Z -m "playhound vX.Y.Z"
+   git tag -a vX.Y.Z -m "playhound vX.Y.Z"
    git push origin vX.Y.Z
    ```
 
