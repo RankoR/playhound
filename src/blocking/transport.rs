@@ -5,7 +5,7 @@ use reqwest::{StatusCode, header::RETRY_AFTER};
 use crate::{
     Error, Result,
     config::{ClientConfig, ProxyScope},
-    transport::{HttpRequest, HttpResponse},
+    transport::{HttpRequest, HttpResponse, decode_body},
 };
 
 pub(super) trait BlockingTransport: Send + Sync {
@@ -103,10 +103,7 @@ impl BlockingTransport for Transport {
                 limit: self.max_response_bytes,
             });
         }
-        let body = String::from_utf8(bytes).map_err(|_| Error::Parse {
-            operation: "HTTP",
-            message: "response is not valid UTF-8".into(),
-        })?;
+        let body = decode_body(bytes, self.max_response_bytes)?;
         Ok(HttpResponse {
             status,
             retry_after,

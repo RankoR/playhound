@@ -7,11 +7,12 @@ use std::{
 use crate::{
     AppDetails, AppOverview, AppRequest, AppsRequest, Developer, DeveloperAppsQuery,
     DeveloperRequest, Error, ListQuery, Locale, Page, Proxy, Result, RetryPolicy, Review,
-    ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SuggestionQuery,
+    ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SitemapEntry, SitemapFile,
+    SuggestionQuery,
     config::ClientConfig,
     operation::{
         AppsOperation, ClusterOperation, ClusterSource, Operation, ReviewHistoryOperation,
-        SearchOperation,
+        SearchOperation, SitemapIndexOperation,
     },
     protocol,
     request::{
@@ -59,7 +60,7 @@ impl ClientBuilder {
         self.config.connect_timeout = timeout;
         self
     }
-    /// Sets the maximum accepted response size.
+    /// Sets the maximum accepted response size, which also bounds an unpacked gzip file.
     pub fn max_response_bytes(mut self, bytes: usize) -> Self {
         self.config.max_response_bytes = bytes;
         self
@@ -402,6 +403,37 @@ impl Client {
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
         let wire = protocol::developer_request(&request.developer_id, locale);
         protocol::parse_developer(&self.execute(wire)?, &request.developer_id)
+    }
+
+    /// Lists the sitemap files that Google publishes for the whole catalogue.
+    ///
+    /// Google names the index files in `robots.txt`, so this takes one request
+    /// for that file and one for each index. The result has about 90,000 files
+    /// in no useful order. File names change with every build of the catalogue,
+    /// so read the index again before each run.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a transport failure or an unrecognized upstream
+    /// response. An index that fails makes the whole call fail, because the
+    /// list would be incomplete.
+    pub fn sitemap_index(&self) -> Result<Vec<SitemapFile>> {
+        self.run(SitemapIndexOperation::new())
+    }
+
+    /// Reads the store pages that one sitemap file lists.
+    ///
+    /// A file has about 400 pages, and about 50 of them are applications. It is
+    /// a download of about 250 KB that unpacks to about 8 MB, so
+    /// `max_response_bytes` must allow that size.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for a transport failure or an unrecognized upstream
+    /// response. Google removes the files of an older build, which gives an
+    /// HTTP status error.
+    pub fn sitemap(&self, file: &SitemapFile) -> Result<Vec<SitemapEntry>> {
+        protocol::parse_sitemap(&self.execute(protocol::sitemap_request(file.path()))?)
     }
 
     fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

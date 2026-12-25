@@ -51,3 +51,52 @@ fn credential_bearing_transport_messages_are_redacted() {
     assert!(!message.contains("pass"));
     assert!(!message.contains("proxy.example"));
 }
+
+fn gzip(content: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    encoder.write_all(content).unwrap();
+    encoder.finish().unwrap()
+}
+
+#[test]
+fn bodies_are_text_or_gzip_files() {
+    assert_eq!(decode_body(b"plain".to_vec(), 5).unwrap(), "plain");
+    assert_eq!(decode_body(Vec::new(), 5).unwrap(), "");
+    assert_eq!(decode_body(gzip(b"packed"), 6).unwrap(), "packed");
+    // A gzip file may have several parts.
+    let mut parts = gzip(b"one ");
+    parts.extend(gzip(b"two"));
+    assert_eq!(decode_body(parts, 100).unwrap(), "one two");
+    for invalid in [vec![0xff, 0xfe], gzip(&[0xff, 0xfe])] {
+        let error = decode_body(invalid, 100).unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::Parse);
+    }
+}
+
+#[test]
+fn the_unpacked_size_is_bounded() {
+    let packed = gzip(&vec![b'a'; 1_000_000]);
+    assert!(packed.len() < 10_000);
+    assert!(matches!(
+        decode_body(packed.clone(), 999_999).unwrap_err(),
+        Error::ResponseTooLarge { limit: 999_999 }
+    ));
+    assert_eq!(
+        decode_body(packed.clone(), 1_000_000).unwrap().len(),
+        1_000_000
+    );
+    assert_eq!(decode_body(packed, usize::MAX).unwrap().len(), 1_000_000);
+}
+
+#[test]
+fn damaged_gzip_files_are_errors() {
+    let packed = gzip(b"some content that is long enough to cut");
+    let mut wrong_checksum = packed.clone();
+    let checksum = packed.len() - 8;
+    wrong_checksum[checksum] ^= 0xff;
+    for damaged in [packed[..packed.len() - 9].to_vec(), wrong_checksum] {
+        let error = decode_body(damaged, 1_000).unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::Parse);
+    }
+}

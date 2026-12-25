@@ -95,6 +95,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   `Client::review_history`, which fetches every version of an edited review,
   with the `review` and `review-history` commands. A review that does not exist
   is the new `Error::ReviewNotFound`.
+- Add `Client::sitemap_index` and `Client::sitemap` with the commands
+  `playhound sitemap-index` and `playhound sitemap`. They read the sitemaps that
+  Google publishes, which list the applications of the whole store. Gzip files
+  are unpacked, and `max_response_bytes` limits their unpacked size too.
 
 ## [0.2.0] - 2026-12-25
 

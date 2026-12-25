@@ -2,8 +2,8 @@ use super::*;
 use crate::{
     test_support::fixtures::{
         app_root, app_rpc, apps_rpc, cluster, cluster_page_rpc, current_search_html,
-        developer_apps_rpc, developer_record, developer_rpc, rejected_rpc, search_card,
-        search_page_rpc, search_rpc, similar_rpc,
+        developer_apps_rpc, developer_record, developer_rpc, rejected_rpc, robots_txt, search_card,
+        search_page_rpc, search_rpc, similar_rpc, sitemap_index_xml, sitemap_xml,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -176,6 +176,7 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.review("com.example.app", "example-id"));
     assert_send(&client.review_history("com.example.app", "example-id"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
+    assert_send(&client.sitemap_index());
 }
 
 #[tokio::test]
@@ -390,4 +391,29 @@ async fn invalid_review_ids_never_reach_transport() {
         }
     }
     assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn sitemap_reads_the_requested_file() {
+    let body = sitemap_xml(&["https://play.google.com/store/apps/details?id=com.example.app"]);
+    let transport = FakeTransport::new([ok(body)]);
+    let client = Client::with_test_transport(transport.clone());
+    let file = SitemapFile::new("https://play.google.com/sitemaps/example.xml.gz").unwrap();
+    let entries = client.sitemap(&file).await.unwrap();
+    assert_eq!(entries[0].kind, crate::SitemapKind::Application);
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests[0].path, "/sitemaps/example.xml.gz");
+    assert_eq!(requests[0].query, []);
+}
+
+#[tokio::test]
+async fn sitemap_index_follows_robots_txt() {
+    let file = "https://play.google.com/sitemaps/example.xml.gz";
+    let transport = FakeTransport::new([
+        ok(robots_txt(&["index.xml"])),
+        ok(sitemap_index_xml(&[file])),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    assert_eq!(client.sitemap_index().await.unwrap()[0].as_str(), file);
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }

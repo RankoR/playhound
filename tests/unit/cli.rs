@@ -33,6 +33,12 @@ fn parses_all_cli_subcommands_without_network() {
             "example-id",
         ],
         vec!["playhound", "suggest", "example"],
+        vec!["playhound", "sitemap-index"],
+        vec![
+            "playhound",
+            "sitemap",
+            "https://play.google.com/sitemaps/example.xml.gz",
+        ],
         vec![
             "playhound",
             "check-all",
@@ -171,4 +177,11 @@ fn review_filter_options_reach_the_query() {
     );
     assert!(parse(&["--device-type", "fridge"]).is_err());
     assert!(parse(&["--sentiment", "neutral"]).is_err());
+}
+
+#[test]
+fn sitemap_accepts_only_published_files() {
+    use clap::Parser;
+    let foreign = "https://example.invalid/sitemaps/example.xml.gz";
+    assert!(Cli::try_parse_from(["playhound", "sitemap", foreign]).is_err());
 }

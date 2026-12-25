@@ -26,8 +26,8 @@ pub use model::{
     Collection, Country, DataCategory, DataPurpose, DataSafety, DataType, DeclaredData,
     DescriptionTranslation, Developer, DeveloperReply, DeviceType, Language, Locale, Money, Page,
     PageToken, PcVersion, PermissionGroup, PriceFilter, RatingHistogram, Review, ReviewAnswer,
-    ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate, SystemRequirement,
-    WearOsSupport,
+    ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate, SitemapEntry,
+    SitemapFile, SitemapKind, SystemRequirement, WearOsSupport,
 };
 pub use request::{
     AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, ListQuery, ReviewQuery,

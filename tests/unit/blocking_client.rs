@@ -5,7 +5,8 @@ use crate::{
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
         app_rpc, developer_apps_rpc, developer_record, developer_rpc, list_rpc, reviews_rpc,
-        search_card, search_page_rpc, search_rpc, similar_cluster, similar_rpc, suggestions_rpc,
+        robots_txt, search_card, search_page_rpc, search_rpc, similar_cluster, similar_rpc,
+        sitemap_index_xml, sitemap_xml, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -86,6 +87,9 @@ fn blocking_client_exercises_every_operation_without_network() {
         developer_rpc(&developer_record()),
         developer_apps_rpc(&["com.example.one"], None),
         suggestions_rpc(),
+        robots_txt(&["index.xml"]),
+        sitemap_index_xml(&["https://play.google.com/sitemaps/example.xml.gz"]),
+        sitemap_xml(&["https://play.google.com/store/apps/details?id=com.example.app"]),
     ]);
     let client = Client::with_test_transport(transport.clone());
 
@@ -120,7 +124,13 @@ fn blocking_client_exercises_every_operation_without_network() {
     let apps = client.developer_apps("1000000000000000001").unwrap();
     assert_eq!(apps[0].app_id.as_str(), "com.example.one");
     assert_ne!(client.suggestions("example").unwrap(), Vec::<String>::new());
-    assert_eq!(transport.requests.lock().unwrap().len(), 9);
+    let files = client.sitemap_index().unwrap();
+    let entries = client.sitemap(&files[0]).unwrap();
+    assert_eq!(
+        entries[0].app_id.as_ref().unwrap().as_str(),
+        "com.example.app"
+    );
+    assert_eq!(transport.requests.lock().unwrap().len(), 12);
 }
 
 #[test]

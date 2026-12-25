@@ -58,6 +58,8 @@ all applicable terms and laws.
 | One review | `Client::review` | `playhound review` | `Review` |
 | Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
 | Suggestions | `Client::suggestions` | `playhound suggest` | `Vec<String>` |
+| Sitemap files of the catalogue | `Client::sitemap_index` | `playhound sitemap-index` | `Vec<SitemapFile>` |
+| Pages of one sitemap file | `Client::sitemap` | `playhound sitemap` | `Vec<SitemapEntry>` |
 
 Application details include localized descriptions, exact price micros, rating
 statistics, install ranges, developer contact information, media URLs, content
@@ -577,6 +579,46 @@ let suggestions = client.suggestions("example").await?;
 # }
 ```
 
+### Sitemaps
+
+Google publishes sitemaps of the whole store for crawlers. No other source
+lists the complete catalogue, with new and unpopular applications too:
+
+```rust
+use playhound::Client;
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let files = client.sitemap_index().await?;
+
+for file in files.iter().take(3) {
+    for entry in client.sitemap(file).await? {
+        if let Some(app_id) = entry.app_id {
+            println!("{app_id}");
+        }
+    }
+}
+# Ok(())
+# }
+```
+
+There are about 90,000 files. One has about 400 pages, of which about 50 are
+applications and most are books. The order looks random, so there is no way to
+look up one application. All files together are about 20 GB of downloads: decide
+how many you need, and set a request rate with `requests_per_second`.
+
+`SitemapKind` tells applications, games for Windows, books, audiobooks, series,
+book lists, authors, editorial stories, and events apart; a page of an unknown
+kind is `Other`. `app_id` is set for applications and for games for Windows. An
+application in a sitemap can be missing or not offered in your country.
+
+File names change with every build of the catalogue. Read the index again before
+each run instead of keeping the list. `SitemapFile` accepts only files in the
+sitemap directory of Google Play.
+
+A file is about 250 KB and unpacks to about 8 MB. `max_response_bytes` limits
+the unpacked size too.
+
 ## Blocking library API
 
 Enable the `blocking` feature and use `playhound::blocking::Client`. The
@@ -894,6 +936,11 @@ assert_eq!(price.as_major_units(), 1.99);
 `as_major_units()` is intended for display. Use `micros` for exact
 comparison and storage.
 
+### `SitemapEntry`
+
+`SitemapEntry` has the page address, its `SitemapKind`, and the application ID
+when the page belongs to one.
+
 ### Reviews and pages
 
 `Review` includes the review ID, user display information, time of the last edit,
@@ -1170,6 +1217,18 @@ playhound suggest --json "example"
 ```
 
 JSON output is an array of strings.
+
+### Sitemaps
+
+```console
+playhound sitemap-index
+playhound sitemap <FILE_URL>
+playhound sitemap --json <FILE_URL>
+```
+
+`sitemap-index` prints the address of every sitemap file, about 90,000 lines.
+`sitemap` reads one of them. JSON output is an array of strings for the index
+and an array of `SitemapEntry` objects for a file.
 
 ### Check all operations
 

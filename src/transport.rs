@@ -1,5 +1,6 @@
-use std::{future::Future, pin::Pin, sync::Arc};
+use std::{future::Future, io::Read, pin::Pin, sync::Arc};
 
+use flate2::read::MultiGzDecoder;
 use futures_util::StreamExt;
 use reqwest::{Method, StatusCode, header::RETRY_AFTER};
 
@@ -121,10 +122,7 @@ impl AsyncTransport for ReqwestTransport {
                 }
                 bytes.extend_from_slice(&chunk);
             }
-            let body = String::from_utf8(bytes).map_err(|_| Error::Parse {
-                operation: "HTTP",
-                message: "response is not valid UTF-8".into(),
-            })?;
+            let body = decode_body(bytes, self.max_response_bytes)?;
             Ok(HttpResponse {
                 status: status.as_u16(),
                 retry_after,
@@ -132,6 +130,41 @@ impl AsyncTransport for ReqwestTransport {
             })
         })
     }
+}
+
+/// First bytes of a gzip file. They are never valid UTF-8, so no text body starts with them.
+const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
+
+/// Turns a response body into text and unpacks it when it is a gzip file.
+///
+/// This is about files that are gzip themselves, such as the sitemaps. Reqwest
+/// already removed the compression of the transfer. `limit` bounds the unpacked
+/// size, so a small file cannot fill the memory.
+pub(crate) fn decode_body(bytes: Vec<u8>, limit: usize) -> Result<String> {
+    let bytes = if bytes.starts_with(&GZIP_MAGIC) {
+        gunzip(&bytes, limit)?
+    } else {
+        bytes
+    };
+    String::from_utf8(bytes).map_err(|_| Error::Parse {
+        operation: "HTTP",
+        message: "response is not valid UTF-8".into(),
+    })
+}
+
+fn gunzip(bytes: &[u8], limit: usize) -> Result<Vec<u8>> {
+    let mut output = Vec::new();
+    MultiGzDecoder::new(bytes)
+        .take((limit as u64).saturating_add(1))
+        .read_to_end(&mut output)
+        .map_err(|error| Error::Parse {
+            operation: "HTTP",
+            message: format!("invalid gzip file: {error}"),
+        })?;
+    if output.len() > limit {
+        return Err(Error::ResponseTooLarge { limit });
+    }
+    Ok(output)
 }
 
 fn map_reqwest_error(error: reqwest::Error) -> Error {

@@ -274,6 +274,16 @@ pub(crate) fn suggestion_request(request: &SuggestionQuery, locale: &Locale) -> 
     )
 }
 
+/// Requests a file for crawlers. These files are the same for every locale.
+pub(crate) fn sitemap_request(path: &str) -> HttpRequest {
+    HttpRequest {
+        method: Method::GET,
+        path: path.into(),
+        query: Vec::new(),
+        form: None,
+    }
+}
+
 fn rpc_request(
     rpc_id: &str,
     inner: &Value,
