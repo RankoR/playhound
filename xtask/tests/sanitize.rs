@@ -77,3 +77,25 @@ fn replaces_review_identity_text_and_version_metadata() {
     assert_eq!(output["app_version"], "1.2.3");
     assert_eq!(output["date"], "2026-01-02T03:04:05Z");
 }
+
+#[test]
+fn replaces_the_identity_in_a_developer_profile() {
+    let input = serde_json::json!({
+        "developer_id": "987654321",
+        "name": "Real Developer",
+        "store_url": "https://play.google.com/store/apps/dev?id=987654321",
+        "website": "https://real-developer.example/",
+        "description": "Apps by Real Developer",
+        "icon_url": "https://real-images.example/icon.png"
+    });
+    let output = sanitize(FixtureKind::App, input).unwrap();
+    assert_eq!(output["developer_id"], "1000000000000000001");
+    assert_eq!(output["name"], "Example Developer");
+    assert_eq!(
+        output["store_url"],
+        "https://play.google.com/store/apps/dev?id=1000000000000000001"
+    );
+    assert_eq!(output["website"], "https://example.invalid/resource");
+    assert_eq!(output["description"], "Example application description.");
+    assert_eq!(output["icon_url"], "https://example.invalid/image.png");
+}

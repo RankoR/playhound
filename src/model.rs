@@ -647,6 +647,27 @@ pub enum AppCluster {
     SameDeveloper,
 }
 
+/// Public profile of a developer who has a branded page on Google Play.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Developer {
+    /// Numeric Google Play developer identifier.
+    pub developer_id: String,
+    /// Developer name.
+    pub name: String,
+    /// Google Play page of the developer, assembled by PlayHound.
+    pub store_url: Url,
+    /// Developer website URL, when present.
+    pub website: Option<Url>,
+    /// Plain-text description by the developer, when present. Google does not
+    /// translate it.
+    pub description: Option<String>,
+    /// Developer icon URL, when present.
+    pub icon_url: Option<Url>,
+    /// Header artwork URL, when present.
+    pub header_image_url: Option<Url>,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;

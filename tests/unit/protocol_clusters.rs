@@ -4,7 +4,8 @@ use super::*;
 use crate::{
     ErrorKind,
     test_support::fixtures::{
-        cluster, cluster_page_rpc, fold_tail, rejected_rpc, rpc, similar_cluster, similar_rpc,
+        cluster, cluster_page_rpc, developer_apps_rpc, empty_developer_apps_rpc, fold_tail,
+        rejected_rpc, rpc, similar_cluster, similar_rpc,
     },
 };
 
@@ -120,4 +121,27 @@ fn continuation_pages_hold_the_same_section() {
     assert_eq!(error.kind(), ErrorKind::UnexpectedResponse);
     let error = parse_cluster_page(&rejected_rpc("qnKhOb", 5), "similar").unwrap_err();
     assert_eq!(error.kind(), ErrorKind::RpcStatus);
+}
+
+#[test]
+fn developer_applications_are_read_and_an_unknown_developer_has_none() {
+    let page =
+        parse_developer_apps(&developer_apps_rpc(&["com.example.one"], Some("NEXT"))).unwrap();
+    assert_eq!(ids(&page), ["com.example.one"]);
+    assert_eq!(page.next_page_token.unwrap().expose(), "NEXT");
+
+    let page = parse_developer_apps(&empty_developer_apps_rpc()).unwrap();
+    assert_eq!(page.items, Vec::new());
+    assert!(page.next_page_token.is_none());
+
+    for (body, kind) in [
+        (rpc("MRTdke", json!([])), ErrorKind::UnexpectedResponse),
+        (
+            rpc("MRTdke", json!([[null, [["moved"]]]])),
+            ErrorKind::UnexpectedResponse,
+        ),
+        (rejected_rpc("MRTdke", 5), ErrorKind::RpcStatus),
+    ] {
+        assert_eq!(parse_developer_apps(&body).unwrap_err().kind(), kind);
+    }
 }

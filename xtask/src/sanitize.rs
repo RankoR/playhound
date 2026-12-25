@@ -68,7 +68,7 @@ fn sanitize_string(kind: FixtureKind, key: Option<&str>, text: &mut String) {
         Some("id") if kind == FixtureKind::Reviews => Some("example-review-id"),
         Some("title") if kind == FixtureKind::Reviews => Some("Example Review"),
         Some("title") => Some("Example App"),
-        Some("developer") => Some("Example Developer"),
+        Some("developer" | "name") => Some("Example Developer"),
         Some("developer_id") => Some("1000000000000000001"),
         Some("user_name") => Some("Example User"),
         Some("description" | "original_description") => Some("Example application description."),
@@ -83,6 +83,9 @@ fn sanitize_string(kind: FixtureKind, key: Option<&str>, text: &mut String) {
         Some("app_version") if kind == FixtureKind::Reviews => Some("1.2.3"),
         Some("date") if kind == FixtureKind::Reviews => Some("2026-01-02T03:04:05Z"),
         Some("next_page_token") => Some("EXAMPLE_PAGE_TOKEN"),
+        Some("store_url") if text.contains("/store/apps/dev?") => {
+            Some("https://play.google.com/store/apps/dev?id=1000000000000000001")
+        }
         Some("store_url") => Some("https://play.google.com/store/apps/details?id=com.example.app"),
         Some(key) if key.ends_with("_url") || key.ends_with("_urls") => {
             Some("https://example.invalid/image.png")

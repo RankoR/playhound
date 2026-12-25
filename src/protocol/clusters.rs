@@ -38,6 +38,19 @@ pub(crate) fn parse_similar(
     Ok(empty_page())
 }
 
+/// Parses the application list of a developer.
+///
+/// The page is empty for an unknown developer: Google does not report one.
+pub(crate) fn parse_developer_apps(input: &str) -> Result<Page<AppOverview>> {
+    let data = parser::parse_rpc_response(input, "MRTdke", "developer-apps")?;
+    sections(&data, &[0, 1], "developer-apps")?
+        .first()
+        .map_or_else(
+            || Ok(empty_page()),
+            |section| parse_section(section, "developer-apps"),
+        )
+}
+
 /// Parses a continuation page of any cluster.
 pub(crate) fn parse_cluster_page(
     input: &str,

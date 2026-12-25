@@ -398,6 +398,47 @@ pub(crate) fn similar_rpc(clusters: Vec<Value>) -> String {
     )
 }
 
+/// The answer of the application-list call for a developer.
+pub(crate) fn developer_apps_rpc(app_ids: &[&str], token: Option<&str>) -> String {
+    rpc(
+        "MRTdke",
+        json!([[null, [cluster(None, "", app_ids, token)]]]),
+    )
+}
+
+/// The answer of the application-list call for a developer that Google does not know.
+pub(crate) fn empty_developer_apps_rpc() -> String {
+    rpc(
+        "MRTdke",
+        json!([[null, null, null, [], false, ["TRACKING"]]]),
+    )
+}
+
+/// The record of a developer with a branded page.
+pub(crate) fn developer_record() -> Value {
+    json!([
+        [[
+            null,
+            null,
+            null,
+            null,
+            null,
+            [null, null, "https://example.invalid/"]
+        ]],
+        [image("https://example.invalid/header.png")],
+        [image("https://example.invalid/icon.png")],
+        null,
+        ["Example Developer"],
+        [null, [null, "Apps &amp; games<br>for everyone"]]
+    ])
+}
+
+/// The answer of the profile call for a developer.
+pub(crate) fn developer_rpc(record: &Value) -> String {
+    let body = json!([null, [{ "12": [["1000000000000000001", 8]], "13": record }]]);
+    rpc("Ws7gDc", body)
+}
+
 /// The answer of a continuation call for a cluster.
 pub(crate) fn cluster_page_rpc(app_ids: &[&str], token: Option<&str>) -> String {
     rpc("qnKhOb", json!([cluster(None, "", app_ids, token)]))

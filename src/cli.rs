@@ -2,9 +2,9 @@ use std::{num::NonZeroU32, process::ExitCode, time::Duration};
 
 use clap::{Args, Parser, Subcommand};
 use playhound::{
-    AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection, Error,
-    ErrorKind, ListQuery, Locale, PriceFilter, Proxy, RetryPolicy, ReviewQuery, ReviewSort,
-    SearchQuery, SimilarQuery,
+    AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection,
+    DeveloperAppsQuery, Error, ErrorKind, ListQuery, Locale, PriceFilter, Proxy, RetryPolicy,
+    ReviewQuery, ReviewSort, SearchQuery, SimilarQuery,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -114,6 +114,18 @@ enum Command {
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
+    /// Fetch the profile of a developer who has a branded page.
+    Developer {
+        /// Numeric developer ID, as in the details of an application.
+        developer_id: String,
+    },
+    /// List the applications of a developer.
+    DeveloperApps {
+        /// Numeric developer ID, as in the details of an application.
+        developer_id: String,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
     /// Fetch search suggestions.
     Suggest { query: String },
     /// Exercise every supported operation and report a summary.
@@ -170,6 +182,7 @@ fn build_client(global: &Global) -> playhound::Result<Client> {
     builder.build()
 }
 
+#[allow(clippy::too_many_lines, reason = "one arm for each command")]
 async fn execute(client: &Client, command: &Command, json_output: bool) -> playhound::Result<()> {
     match command {
         Command::App { app_id } => {
@@ -255,6 +268,21 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             json_output,
             apps_human,
         ),
+        Command::Developer { developer_id } => output(
+            &client.developer(developer_id.as_str()).await?,
+            json_output,
+            |developer| developer_human(developer.as_ref()),
+        ),
+        Command::DeveloperApps {
+            developer_id,
+            limit,
+        } => output_slice(
+            &client
+                .developer_apps(DeveloperAppsQuery::new(developer_id).limit(*limit))
+                .await?,
+            json_output,
+            apps_human,
+        ),
         Command::Suggest { query } => output_slice(
             &client.suggestions(query.as_str()).await?,
             json_output,
@@ -285,7 +313,9 @@ async fn check_all(
             }
         };
     }
-    check!("app", client.app(app_id));
+    let app = client.app(app_id).await;
+    let developer_id = checked_developer_id(&app);
+    check!("app", std::future::ready(app));
     check!(
         "search",
         client.search(SearchQuery::new(query).limit(limit))
@@ -299,6 +329,13 @@ async fn check_all(
         "similar",
         client.similar(SimilarQuery::new(app_id).limit(limit))
     );
+    check!("developer", async {
+        client.developer(developer_id.clone()?).await
+    });
+    check!("developer-apps", async {
+        let query = DeveloperAppsQuery::new(developer_id?).limit(limit);
+        client.developer_apps(query).await
+    });
     check!("suggestions", client.suggestions(query));
     if json_output {
         println!(
@@ -312,10 +349,10 @@ async fn check_all(
             } else {
                 "FAILED"
             };
-            println!("{name:12} {status}");
+            println!("{name:14} {status}");
             if status == "FAILED" {
                 println!(
-                    "             {}",
+                    "               {}",
                     result["error"].as_str().unwrap_or("unknown error")
                 );
             }
@@ -329,6 +366,19 @@ async fn check_all(
     } else {
         Ok(())
     }
+}
+
+/// The developer checks take their ID from the application details. Without one
+/// they fail: skipping them would hide that Google moved the ID.
+fn checked_developer_id(
+    app: &playhound::Result<playhound::AppDetails>,
+) -> playhound::Result<String> {
+    let app = app.as_ref().map_err(Clone::clone)?;
+    let developer_id = app.overview.developer_id.clone();
+    developer_id.ok_or_else(|| Error::UnexpectedResponse {
+        operation: "app",
+        message: "the details have no developer ID".into(),
+    })
 }
 
 fn output<T: Serialize>(value: &T, json_output: bool, human: fn(&T)) -> playhound::Result<()> {
@@ -441,6 +491,21 @@ fn apps_human(apps: &[playhound::AppOverview]) {
         if let Some(developer) = &app.developer {
             println!("     {developer}");
         }
+    }
+}
+
+fn developer_human(developer: Option<&playhound::Developer>) {
+    let Some(developer) = developer else {
+        println!("No developer profile");
+        return;
+    };
+    println!("{} ({})", developer.name, developer.developer_id);
+    println!("Page:      {}", developer.store_url);
+    if let Some(website) = &developer.website {
+        println!("Website:   {website}");
+    }
+    if let Some(description) = &developer.description {
+        println!("{description}");
     }
 }
 
