@@ -742,12 +742,16 @@ metadata:
   localized, the `key` of a group is not. Google does not send the names of the
   Android permissions;
 - SHA-1 and SHA-256 fingerprints of the signing certificates;
+- target and minimum API level;
+- all countries where the application is offered;
+- support for Wear OS watches, and the version for computers with the system
+  requirements of a Windows build;
 - `from_web_page`, which is `true` when Google refused the details call and
   PlayHound read the page of the website instead. That page has no data-safety
-  declaration and no certificates.
+  declaration, certificates, countries, or watch support.
 
-`score`, `histogram`, and `reviews` describe the requested country. `ratings`
-and the install counts are global.
+`score`, `histogram`, `reviews`, and `pc_version` describe the requested country.
+`ratings`, `countries`, and the install counts are global.
 
 Optional fields are `None` when Google omits them. `available` is `Some(false)`
 when the application cannot be installed in the requested country, either

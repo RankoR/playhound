@@ -3,6 +3,7 @@ use crate::{
     parser,
     protocol::{
         common::{has_field, record_overview, storefront_url},
+        compatibility::{MIN_SDK, TARGET_SDK, api_level, countries, pc_version, wear_os},
         data_safety::data_safety,
         permissions::permissions,
         signing::signing_certificates,
@@ -82,6 +83,11 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         data_safety: data_safety(root),
         permissions: permissions(root),
         signing_certificates: signing_certificates(root),
+        target_sdk: api_level(root, TARGET_SDK),
+        min_sdk: api_level(root, MIN_SDK),
+        countries: countries(root),
+        wear_os: wear_os(root),
+        pc_version: pc_version(root),
         from_web_page: false,
     })
 }
