@@ -358,6 +358,19 @@ pub struct RatingHistogram {
     pub five_star: u64,
 }
 
+/// Whether an application can be installed in the requested country.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum Availability {
+    /// The application can be installed or bought.
+    Available,
+    /// The application is announced and accepts pre-registrations.
+    PreRegistration,
+    /// The listing exists, but the application is not offered.
+    Unavailable,
+}
+
 /// Summary information returned by search and list operations.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -419,8 +432,16 @@ pub struct AppDetails {
     ///
     /// Google scales the national distribution to the global rating count.
     pub histogram: Option<RatingHistogram>,
-    /// Whether the application is available in the selected locale.
+    /// Whether the application can be installed in the requested country.
+    ///
+    /// This is `Some(false)` for an application in pre-registration, and `None`
+    /// when [`availability`](Self::availability) is `None`.
     pub available: Option<bool>,
+    /// Installation status in the requested country.
+    ///
+    /// This is `None` when Google sends no status or one that this version does
+    /// not know.
+    pub availability: Option<Availability>,
     /// Whether the listing declares in-app purchases.
     pub offers_in_app_purchases: Option<bool>,
     /// Required Android version text.

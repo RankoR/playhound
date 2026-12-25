@@ -32,27 +32,41 @@ fn localized_error_section_is_reported_as_not_found() {
 }
 
 #[test]
-fn maps_availability_slot_array_variants() {
+fn tells_pre_registration_apart_from_available_and_unavailable() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
     use serde_json::json;
 
-    let mut unavailable_root = app_root();
-    set_path(&mut unavailable_root, &[18], json!([]));
-    let unavailable = parse_app(
-        &app_html_from_root(unavailable_root),
-        AppId::new("com.example.app").unwrap(),
-    )
-    .unwrap();
-    assert_eq!(unavailable.available, Some(false));
-
-    let mut available_root = app_root();
-    set_path(&mut available_root, &[18], json!([2]));
-    let available = parse_app(
-        &app_html_from_root(available_root),
-        AppId::new("com.example.app").unwrap(),
-    )
-    .unwrap();
-    assert_eq!(available.available, Some(true));
+    for (status, availability, available) in [
+        (json!([2]), Some(Availability::Available), Some(true)),
+        (
+            json!([1, null, "Example notice"]),
+            Some(Availability::PreRegistration),
+            Some(false),
+        ),
+        (
+            json!([{"1": 1}]),
+            Some(Availability::PreRegistration),
+            Some(false),
+        ),
+        (
+            json!([{"1": 2, "3": "Example notice"}]),
+            Some(Availability::Available),
+            Some(true),
+        ),
+        (json!([]), Some(Availability::Unavailable), Some(false)),
+        (json!([99]), None, None),
+        (json!(null), None, None),
+    ] {
+        let mut root = app_root();
+        set_path(&mut root, &[18], status.clone());
+        let app = parse_app(
+            &app_html_from_root(root),
+            AppId::new("com.example.app").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(app.availability, availability, "{status}");
+        assert_eq!(app.available, available, "{status}");
+    }
 }
 
 #[test]
@@ -284,9 +298,15 @@ fn details_serialize_as_one_flat_object_and_round_trip() {
     let json = serde_json::to_string(&app).unwrap();
     assert_eq!(json.matches("\"description\":").count(), 1);
     assert_eq!(json.matches("\"description_html\":").count(), 1);
-    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(value["title"], "Example App");
     assert_eq!(value["description"], "Line one\r\nLine two");
     assert_eq!(value["version"], "1.0.0");
     assert_eq!(serde_json::from_str::<AppDetails>(&json).unwrap(), app);
+
+    // JSON written by an earlier version lacks the newer fields.
+    value.as_object_mut().unwrap().remove("availability");
+    let earlier: AppDetails = serde_json::from_value(value).unwrap();
+    assert_eq!(earlier.availability, None);
+    assert_eq!(earlier.available, app.available);
 }
