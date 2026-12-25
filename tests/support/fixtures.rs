@@ -65,8 +65,9 @@ pub(crate) fn app_root() -> Value {
     set_path(
         &mut root,
         &[68, 1, 4, 2],
-        json!("https://play.google.com/store/apps/dev?id=EXAMPLE_DEV"),
+        json!("/store/apps/developer?id=Example+Developer"),
     );
+    set_path(&mut root, &[68, 2], json!("1000000000000000001"));
     set_path(&mut root, &[69, 1, 0], json!("developer@example.invalid"));
     set_path(&mut root, &[69, 0, 5, 2], json!("https://example.invalid"));
     set_path(&mut root, &[69, 2, 0], json!("Example address"));
@@ -162,8 +163,9 @@ pub(crate) fn current_search_hero_html(
     set_path(
         &mut details,
         &[68, 1, 4, 2],
-        json!("/store/apps/dev?id=HERO_DEV&hl=en"),
+        json!("/store/apps/developer?id=Hero+Developer&hl=en"),
     );
+    set_path(&mut details, &[68, 2], json!("1000000000000000002"));
     set_path(&mut details, &[51, 0, 0], json!("4.7"));
     set_path(&mut details, &[51, 0, 1], json!(4.7));
     set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 0], json!(4_990_000));

@@ -385,7 +385,10 @@ pub struct AppOverview {
     pub icon_url: Option<Url>,
     /// Localized developer name, when present.
     pub developer: Option<String>,
-    /// Google Play developer identifier, when present.
+    /// Numeric Google Play developer identifier, when present.
+    ///
+    /// Google omits it from collection and search results, except from the
+    /// featured result of the search page that serves as a fallback.
     pub developer_id: Option<String>,
     /// Numeric average score in the requested country, when present.
     pub score: Option<f64>,
@@ -469,6 +472,8 @@ pub struct AppDetails {
     pub offers_in_app_purchases: Option<bool>,
     /// Required Android version text.
     pub android_version: Option<String>,
+    /// Google Play page of the developer.
+    pub developer_url: Option<Url>,
     /// Developer contact email.
     pub developer_email: Option<String>,
     /// Developer website URL.

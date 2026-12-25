@@ -10,20 +10,26 @@ pub(crate) fn store_url(app_id: &AppId) -> Url {
     .expect("validated app ID always creates a valid URL")
 }
 
+/// Resolves a link that may be relative to the storefront.
+pub(crate) fn storefront_url(raw: &str) -> Option<Url> {
+    Url::parse("https://play.google.com")
+        .expect("static base URL is valid")
+        .join(raw)
+        .ok()
+}
+
 pub(crate) fn query_param(raw: &str, key: &str) -> Option<String> {
-    let base = Url::parse("https://play.google.com").expect("static base URL is valid");
-    let url = base.join(raw).ok()?;
-    url.query_pairs()
+    storefront_url(raw)?
+        .query_pairs()
         .find_map(|(name, value)| (name == key && !value.is_empty()).then(|| value.into_owned()))
 }
 
-pub(crate) fn developer_id(raw: Option<String>) -> Option<String> {
-    let value = raw?;
-    if value.contains('?') {
-        query_param(&value, "id")
-    } else {
-        (!value.trim().is_empty()).then_some(value)
-    }
+/// Reads the numeric developer ID of an application record.
+///
+/// The developer link is no substitute: for a developer without a branded page
+/// it holds the name.
+pub(crate) fn developer_id(record: &Value) -> Option<String> {
+    parser::nonempty_text(record, &[68, 2])
 }
 
 /// Reads the description of an application record, translated when Google has a
@@ -67,7 +73,7 @@ pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
         title,
         icon_url: parser::url(details, &[95, 0, 3, 2]),
         developer: parser::text(details, &[68, 0]),
-        developer_id: developer_id(parser::text(details, &[68, 1, 4, 2])),
+        developer_id: developer_id(details),
         score: parser::float(details, &[51, 0, 1]),
         score_text: parser::text(details, &[51, 0, 0]),
         price,
