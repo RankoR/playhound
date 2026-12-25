@@ -8,6 +8,7 @@ use crate::{Error, Result};
 
 mod compatibility;
 mod data_safety;
+mod devices;
 mod labels;
 mod legal;
 mod permissions;
@@ -15,6 +16,7 @@ mod signing;
 
 pub use compatibility::{PcVersion, SystemRequirement, WearOsSupport};
 pub use data_safety::{DataCategory, DataPurpose, DataSafety, DataType, DeclaredData};
+pub use devices::{DeviceDetails, DeviceIntegration, IntegrationKind};
 pub use labels::{ChartRank, ChildrenAudience, Tag, TeacherNote};
 pub use legal::DeveloperLegalInfo;
 pub use permissions::PermissionGroup;

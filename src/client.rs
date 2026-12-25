@@ -4,9 +4,9 @@ use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
     AppDetails, AppEvent, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer,
-    DeveloperAppsQuery, DeveloperRequest, EditorialStory, Error, HomeQuery, HomeRow, ListQuery,
-    Locale, Page, PromotionQuery, Proxy, Result, RetryPolicy, Review, ReviewQuery, ReviewVersion,
-    SearchQuery, SimilarQuery, SitemapEntry, SitemapFile, SuggestionQuery,
+    DeveloperAppsQuery, DeveloperRequest, DeviceDetails, EditorialStory, Error, HomeQuery, HomeRow,
+    ListQuery, Locale, Page, PromotionQuery, Proxy, Result, RetryPolicy, Review, ReviewQuery,
+    ReviewVersion, SearchQuery, SimilarQuery, SitemapEntry, SitemapFile, SuggestionQuery,
     config::ClientConfig,
     operation::{
         AppsOperation, ClusterOperation, ClusterSource, EventsOperation, HomeOperation, Operation,
@@ -524,6 +524,28 @@ impl Client {
         let app_id = validate_app_id(&request.app_id)?;
         let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
         self.run(EventsOperation::new(app_id, locale)).await
+    }
+
+    /// Fetches the rating, the screenshots, and the integrations of an
+    /// application for each type of device.
+    ///
+    /// The result has one entry for every [`DeviceType`](crate::DeviceType),
+    /// also for those that the application does not run on. All of them take one
+    /// request. If Google rejects a part of it, the whole call fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, an unknown application, transport
+    /// failure, a rejected call, or an unrecognized upstream response.
+    pub async fn device_details(
+        &self,
+        request: impl Into<AppRequest>,
+    ) -> Result<Vec<DeviceDetails>> {
+        let request = request.into();
+        let app_id = validate_app_id(&request.app_id)?;
+        let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
+        let wire = protocol::device_details_request(&app_id, locale);
+        protocol::parse_device_details(&self.execute(wire).await?, &app_id)
     }
 
     /// Fetches the stories by the Google Play editors that feature an application.

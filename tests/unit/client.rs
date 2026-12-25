@@ -218,6 +218,18 @@ async fn stories_uses_the_requested_locale() {
     assert!(requests[0].query.contains(&("gl".into(), "at".into())));
 }
 
+#[tokio::test]
+async fn device_details_uses_the_requested_locale() {
+    let answers = (0..8).map(|position| (position, Ok(app_root())));
+    let transport = FakeTransport::new([ok(apps_rpc(answers))]);
+    let client = Client::with_test_transport(transport.clone());
+    let request = AppRequest::new("com.example.app").locale(Locale::new("de", "at").unwrap());
+    assert_eq!(client.device_details(request).await.unwrap().len(), 8);
+    let requests = transport.requests.lock().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].query.contains(&("gl".into(), "at".into())));
+}
+
 #[test]
 fn operation_futures_can_be_spawned() {
     fn assert_send<T: Send>(_: &T) {}
@@ -232,6 +244,7 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.promotion(Promotion::EarlyAccessGames));
     assert_send(&client.events("com.example.app"));
     assert_send(&client.stories("com.example.app"));
+    assert_send(&client.device_details("com.example.app"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
     assert_send(&client.sitemap_index());
     assert_send(&client.home(HomeQuery::default()));
@@ -270,6 +283,10 @@ async fn invalid_input_never_reaches_transport() {
             crate::ErrorKind::InvalidInput
         );
     }
+    assert_eq!(
+        client.device_details("").await.unwrap_err().kind(),
+        crate::ErrorKind::InvalidInput
+    );
     assert_eq!(
         client.stories("").await.unwrap_err().kind(),
         crate::ErrorKind::InvalidInput

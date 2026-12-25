@@ -170,6 +170,8 @@ enum Command {
     Events { app_id: String },
     /// List the editorial stories that feature an application.
     Stories { app_id: String },
+    /// Fetch the rating, screenshots, and integrations for each type of device.
+    Devices { app_id: String },
     /// Exercise every supported operation and report a summary.
     CheckAll {
         #[arg(long)]
@@ -431,6 +433,11 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             &client.stories(app_id.as_str()).await?,
             json_output,
             stories_human,
+        ),
+        Command::Devices { app_id } => output_slice(
+            &client.device_details(app_id.as_str()).await?,
+            json_output,
+            devices_human,
         ),
         Command::CheckAll {
             app_id,
@@ -734,6 +741,21 @@ fn home_human(rows: &[HomeRow]) {
     for row in rows {
         println!("{}", row.title);
         apps_human(&row.apps);
+    }
+}
+
+fn devices_human(devices: &[playhound::DeviceDetails]) {
+    for details in devices {
+        let device = format!("{:?}:", details.device);
+        let score = details
+            .score
+            .map_or_else(|| "no rating".to_owned(), |score| format!("{score:.2}"));
+        let screenshots = details.screenshot_urls.len();
+        print!("{device:12} {score}, screenshots: {screenshots}");
+        for integration in &details.integrations {
+            print!(", {}", integration.name);
+        }
+        println!();
     }
 }
 

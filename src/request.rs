@@ -3,7 +3,8 @@ use crate::{
     Promotion, ReviewSentiment, ReviewSort,
 };
 
-/// Request for the details, events, or stories of one application.
+/// Request for the details, device details, events, or stories of one
+/// application.
 #[must_use = "a request has no effect until passed to a client"]
 #[derive(Clone, Debug)]
 pub struct AppRequest {
