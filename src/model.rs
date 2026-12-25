@@ -638,6 +638,10 @@ pub struct Review {
     /// not know.
     pub device_type: Option<DeviceType>,
     /// Whether Google marks the review as edited after its creation.
+    ///
+    /// The mark is not complete: a review without it can have earlier versions
+    /// too. [`Client::review_history`](crate::Client::review_history) finds
+    /// them.
     #[serde(default)]
     pub edited: bool,
     /// Answers to the questions that Google asks next to a review. Empty when
@@ -786,6 +790,47 @@ pub enum AnswerValue {
     NotSure,
     /// A rating from one, the worst, through five.
     Rating(u8),
+}
+
+/// The state of a review after its creation or after one of its edits.
+///
+/// Google sends no developer replies and no helpful votes with a version.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ReviewVersion {
+    /// Instant of the creation or edit.
+    ///
+    /// Google sends about half of the histories without dates. Then only the
+    /// current version has one, and not even that one when Google does not
+    /// return the review itself.
+    pub date: Option<Timestamp>,
+    /// Star score from one through five.
+    pub score: u8,
+    /// Review title. Google keeps one for few reviews.
+    pub title: Option<String>,
+    /// Review body. This is `None` for a version that has only a score.
+    pub text: Option<String>,
+    /// Application version associated with this version of the review.
+    pub app_version: Option<String>,
+    /// Kind of device the reviewer used, as in [`Review::device_type`].
+    pub device_type: Option<DeviceType>,
+    /// Answers to Google's questions, as in [`Review::answers`].
+    #[serde(default)]
+    pub answers: Vec<ReviewAnswer>,
+}
+
+impl From<Review> for ReviewVersion {
+    fn from(review: Review) -> Self {
+        Self {
+            date: review.date,
+            score: review.score,
+            title: review.title,
+            text: review.text,
+            app_version: review.app_version,
+            device_type: review.device_type,
+            answers: review.answers,
+        }
+    }
 }
 
 #[cfg(test)]

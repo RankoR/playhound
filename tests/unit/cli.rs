@@ -25,6 +25,13 @@ fn parses_all_cli_subcommands_without_network() {
             "100",
             "1000000000000000001",
         ],
+        vec!["playhound", "review", "com.example.app", "example-id"],
+        vec![
+            "playhound",
+            "review-history",
+            "com.example.app",
+            "example-id",
+        ],
         vec!["playhound", "suggest", "example"],
         vec![
             "playhound",

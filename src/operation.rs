@@ -3,10 +3,12 @@
 mod apps;
 mod clusters;
 mod pages;
+mod review_history;
 mod search;
 
 pub(crate) use apps::AppsOperation;
 pub(crate) use clusters::{ClusterOperation, ClusterSource};
+pub(crate) use review_history::ReviewHistoryOperation;
 pub(crate) use search::SearchOperation;
 
 use crate::{Error, Result, transport::HttpRequest};

@@ -7,9 +7,12 @@ use std::{
 use crate::{
     AppDetails, AppOverview, AppRequest, AppsRequest, Developer, DeveloperAppsQuery,
     DeveloperRequest, Error, ListQuery, Locale, Page, Proxy, Result, RetryPolicy, Review,
-    ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
+    ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery, SuggestionQuery,
     config::ClientConfig,
-    operation::{AppsOperation, ClusterOperation, ClusterSource, Operation, SearchOperation},
+    operation::{
+        AppsOperation, ClusterOperation, ClusterSource, Operation, ReviewHistoryOperation,
+        SearchOperation,
+    },
     protocol,
     request::{
         validate_app_id, validate_developer_id, validate_limit, validate_nonempty,
@@ -272,6 +275,50 @@ impl Client {
         let app_id = validate_review_query(&request, locale)?;
         let wire = protocol::review_request(&request, &app_id, locale);
         protocol::parse_reviews(&self.execute(wire)?, request.keyword.is_some())
+    }
+
+    /// Fetches one review by its ID.
+    ///
+    /// The locale has no effect: the review is found in any language.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ReviewNotFound`] when the application has no such review,
+    /// and an error for invalid input, transport failure, a rejected call, or an
+    /// unrecognized upstream response.
+    pub fn review(
+        &self,
+        app_id: impl Into<String>,
+        review_id: impl Into<String>,
+    ) -> Result<Review> {
+        let app_id = validate_app_id(&app_id.into())?;
+        let review_id = review_id.into();
+        validate_nonempty("review ID", &review_id)?;
+        let wire = protocol::single_review_request(&app_id, &review_id, &self.config.locale);
+        protocol::parse_review(&self.execute(wire)?, &review_id)
+    }
+
+    /// Fetches every version of a review, newest first.
+    ///
+    /// The first entry is the current version. A review that was never edited
+    /// has one entry. One entry does not prove that, because Google keeps no
+    /// history for some reviews and does not mark every edited one.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ReviewNotFound`] when the application has no such review,
+    /// and an error for invalid input, transport failure, a rejected call, or an
+    /// unrecognized upstream response.
+    pub fn review_history(
+        &self,
+        app_id: impl Into<String>,
+        review_id: impl Into<String>,
+    ) -> Result<Vec<ReviewVersion>> {
+        let app_id = validate_app_id(&app_id.into())?;
+        let review_id = review_id.into();
+        validate_nonempty("review ID", &review_id)?;
+        let locale = self.config.locale.clone();
+        self.run(ReviewHistoryOperation::new(app_id, review_id, locale))
     }
 
     /// Fetches Google Play search suggestions.

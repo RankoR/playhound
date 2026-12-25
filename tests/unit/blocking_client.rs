@@ -204,3 +204,39 @@ fn blocking_keyword_reviews_have_plain_text() {
         .unwrap();
     assert_eq!(page.items[0].text.as_deref(), Some("Good & fast"));
 }
+
+#[test]
+fn blocking_review_and_its_history_are_fetched_by_id() {
+    use crate::test_support::fixtures::{review_row, review_rpc};
+    let current = review_row(2, "Current", Some(1_600_000_000));
+    let first = review_row(5, "First", Some(1_500_000_000));
+    let transport = FakeBlockingTransport::new([
+        review_rpc(&serde_json::json!([current])),
+        review_rpc(&serde_json::json!([current, first])),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let review = client.review("com.example.app", "example-id").unwrap();
+    assert_eq!(review.score, 2);
+    let versions = client
+        .review_history("com.example.app", &review.id)
+        .unwrap();
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[1].text.as_deref(), Some("First"));
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn blocking_invalid_review_ids_never_reach_transport() {
+    let transport = FakeBlockingTransport::new([]);
+    let client = Client::with_test_transport(transport.clone());
+    for (app_id, review_id) in [("com.example.app", " "), ("", "example-id")] {
+        let errors = [
+            client.review(app_id, review_id).unwrap_err(),
+            client.review_history(app_id, review_id).unwrap_err(),
+        ];
+        for error in errors {
+            assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+        }
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}

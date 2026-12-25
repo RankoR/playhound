@@ -240,3 +240,27 @@ fn a_review_continuation_repeats_the_filters() {
         .page_token(crate::PageToken::new("TOKEN").unwrap());
     assert_eq!(sent_filters(&next), sent_filters(&first));
 }
+
+#[test]
+fn review_calls_by_id_use_the_modes_for_one_review_and_for_its_history() {
+    let app_id = AppId::new("com.example.app").unwrap();
+    let locale = Locale::new("pt", "br").unwrap();
+    let wire = single_review_request(&app_id, "example-id", &locale);
+    assert!(wire.query.contains(&("rpcids".into(), "oCPfdb".into())));
+    assert!(wire.query.contains(&("hl".into(), "pt".into())));
+    let item = json!(["com.example.app", 7]);
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "oCPfdb".to_owned(),
+            json!([null, [2, null, [1]], item, "example-id"])
+        )]
+    );
+    assert_eq!(
+        rpc_calls(&review_history_request(&app_id, "example-id", &locale)),
+        [(
+            "oCPfdb".to_owned(),
+            json!([null, [4, null, [20]], item, "example-id"])
+        )]
+    );
+}

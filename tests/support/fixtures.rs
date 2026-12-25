@@ -534,6 +534,24 @@ pub(crate) fn reviews_rpc() -> String {
     rpc("UsvDTd", json!([[review], [null, "NEXT_REVIEW_TOKEN"]]))
 }
 
+/// The answer to a call for one review or for its history, with the rows given.
+pub(crate) fn review_rpc(rows: &Value) -> String {
+    rpc("oCPfdb", json!([rows]))
+}
+
+/// A row of a single review, or of a history, where the ID can be missing.
+pub(crate) fn review_row(score: u8, text: &str, seconds: Option<i64>) -> Value {
+    let mut row = json!(["example-id", ["Example User"], score, null, text]);
+    set_path(&mut row, &[5], json!([]));
+    if let Some(seconds) = seconds {
+        set_path(&mut row, &[5], json!([seconds, 0]));
+    }
+    set_path(&mut row, &[6], json!(0));
+    set_path(&mut row, &[10], json!("1.0.0"));
+    set_path(&mut row, &[16], json!(1));
+    row
+}
+
 pub(crate) fn suggestions_rpc() -> String {
     rpc("IJ4APc", json!([[[["example app"], ["example game"]]]]))
 }

@@ -128,6 +128,10 @@ enum Command {
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
+    /// Fetch one review by its ID.
+    Review { app_id: String, review_id: String },
+    /// Fetch every version of an edited review, newest first.
+    ReviewHistory { app_id: String, review_id: String },
     /// Fetch search suggestions.
     Suggest { query: String },
     /// Exercise every supported operation and report a summary.
@@ -332,6 +336,16 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
                 .await?,
             json_output,
             apps_human,
+        ),
+        Command::Review { app_id, review_id } => output(
+            &client.review(app_id, review_id).await?,
+            json_output,
+            |review| reviews_human(std::slice::from_ref(review)),
+        ),
+        Command::ReviewHistory { app_id, review_id } => output_slice(
+            &client.review_history(app_id, review_id).await?,
+            json_output,
+            versions_human,
         ),
         Command::Suggest { query } => output_slice(
             &client.suggestions(query.as_str()).await?,
@@ -561,15 +575,30 @@ fn developer_human(developer: Option<&playhound::Developer>) {
 
 fn reviews_human(reviews: &[playhound::Review]) {
     for review in reviews {
-        let title = review
-            .title
-            .as_ref()
-            .map_or_else(String::new, |title| format!("{title} - "));
         println!(
-            "[{}/5] {}: {title}{}",
+            "[{}/5] {}: {}{}",
             review.score,
             review.user_name,
+            title_prefix(review.title.as_deref()),
             review.text.as_deref().unwrap_or("")
+        );
+    }
+}
+
+fn title_prefix(title: Option<&str>) -> String {
+    title.map_or_else(String::new, |title| format!("{title} - "))
+}
+
+fn versions_human(versions: &[playhound::ReviewVersion]) {
+    for version in versions {
+        let date = version
+            .date
+            .map_or_else(|| "unknown date".to_owned(), |date| date.to_string());
+        println!(
+            "[{}/5] {date}: {}{}",
+            version.score,
+            title_prefix(version.title.as_deref()),
+            version.text.as_deref().unwrap_or("")
         );
     }
 }

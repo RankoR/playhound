@@ -173,6 +173,8 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.similar("com.example.app"));
     assert_send(&client.developer("1000000000000000001"));
     assert_send(&client.developer_apps("1000000000000000001"));
+    assert_send(&client.review("com.example.app", "example-id"));
+    assert_send(&client.review_history("com.example.app", "example-id"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
 }
 
@@ -348,4 +350,44 @@ async fn keyword_reviews_have_plain_text() {
         .await
         .unwrap();
     assert_eq!(page.items[0].text.as_deref(), Some("Good & fast"));
+}
+
+#[tokio::test]
+async fn review_and_its_history_are_fetched_by_id() {
+    use crate::test_support::fixtures::{review_row, review_rpc};
+    let current = review_row(2, "Current", Some(1_600_000_000));
+    let first = review_row(5, "First", Some(1_500_000_000));
+    let transport = FakeTransport::new([
+        ok(review_rpc(&serde_json::json!([current]))),
+        ok(review_rpc(&serde_json::json!([current, first]))),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let review = client
+        .review("com.example.app", "example-id")
+        .await
+        .unwrap();
+    assert_eq!(review.score, 2);
+    let versions = client
+        .review_history("com.example.app", &review.id)
+        .await
+        .unwrap();
+    assert_eq!(versions.len(), 2);
+    assert_eq!(versions[1].text.as_deref(), Some("First"));
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn invalid_review_ids_never_reach_transport() {
+    let transport = FakeTransport::new([]);
+    let client = Client::with_test_transport(transport.clone());
+    for (app_id, review_id) in [("com.example.app", " "), ("", "example-id")] {
+        let errors = [
+            client.review(app_id, review_id).await.unwrap_err(),
+            client.review_history(app_id, review_id).await.unwrap_err(),
+        ];
+        for error in errors {
+            assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+        }
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
 }
