@@ -1,7 +1,7 @@
 use serde_json::Value;
 use url::Url;
 
-use crate::{AppId, AppOverview, Money, parser};
+use crate::{AppId, AppOverview, Money, Sale, parser};
 
 pub(crate) fn store_url(app_id: &AppId) -> Url {
     Url::parse(&format!(
@@ -24,30 +24,41 @@ pub(crate) fn query_param(raw: &str, key: &str) -> Option<String> {
         .find_map(|(name, value)| (name == key && !value.is_empty()).then(|| value.into_owned()))
 }
 
-pub(crate) fn money(
-    root: &Value,
-    micros_path: &[usize],
-    currency_path: &[usize],
-    formatted_path: &[usize],
-) -> Option<Money> {
-    let micros = parser::signed(root, micros_path)?;
+fn money(root: &Value) -> Option<Money> {
     Some(Money {
-        micros,
-        currency: parser::text(root, currency_path),
-        formatted: parser::text(root, formatted_path),
+        micros: parser::signed(root, &[0])?,
+        currency: parser::text(root, &[1]),
+        formatted: parser::text(root, &[2]),
     })
+}
+
+/// Reads the current price and the running sale of an offer. Records and cards
+/// hold it in the same form.
+fn price_and_sale(offer: &Value) -> (Option<Money>, Option<Sale>) {
+    let price = parser::at(offer, &[1, 0]).and_then(money);
+    let sale = parser::at(offer, &[1, 1])
+        .and_then(money)
+        .map(|original_price| Sale {
+            original_price,
+            discount_percent: parser::unsigned(offer, &[1, 3, 0])
+                .and_then(|percent| percent.try_into().ok()),
+            ends: parser::timestamp(offer, &[14, 0, 0]),
+        });
+    (price, sale)
+}
+
+/// Reports whether an optional field is there. Google leaves a field out when
+/// the badge or notice it stands for does not apply.
+pub(crate) fn has_field(root: &Value, index: usize) -> bool {
+    parser::at(root, &[index]).is_some_and(|field| !field.is_null())
 }
 
 /// Reads the shared fields of a full application record, which details and the
 /// featured search result have in common.
 pub(crate) fn record_overview(record: &Value, app_id: AppId) -> Option<AppOverview> {
     let title = parser::text(record, &[0, 0])?;
-    let price = money(
-        record,
-        &[57, 0, 0, 0, 0, 1, 0, 0],
-        &[57, 0, 0, 0, 0, 1, 0, 1],
-        &[57, 0, 0, 0, 0, 1, 0, 2],
-    );
+    let offer = parser::at(record, &[57, 0, 0, 0, 0]).unwrap_or(&Value::Null);
+    let (price, sale) = price_and_sale(offer);
     let is_free = price.as_ref().map(Money::is_free);
     // Google puts its translation, when there is one, next to the original.
     let description_html =
@@ -74,6 +85,9 @@ pub(crate) fn record_overview(record: &Value, app_id: AppId) -> Option<AppOvervi
         header_image_url: parser::url(record, &[96, 0, 3, 2]),
         screenshot_urls: image_urls(record, &[78, 0]),
         video_url: parser::url(record, &[100, 0, 0, 3, 2]),
+        sale,
+        in_app_price_range: parser::nonempty_text(record, &[19, 0]),
+        in_play_pass: Some(has_field(record, 94)),
     })
 }
 
@@ -88,7 +102,7 @@ fn card_overview(raw: &Value) -> Option<AppOverview> {
     let item = parser::at(raw, &[0])?;
     let app_id = parser::text(item, &[0, 0]).and_then(|value| AppId::new(value).ok())?;
     let title = parser::text(item, &[3])?;
-    let price = money(item, &[8, 1, 0, 0], &[8, 1, 0, 1], &[8, 1, 0, 2]);
+    let (price, sale) = price_and_sale(parser::at(item, &[8]).unwrap_or(&Value::Null));
     let is_free = price.as_ref().map(Money::is_free);
     Some(AppOverview {
         store_url: store_url(&app_id),
@@ -112,6 +126,9 @@ fn card_overview(raw: &Value) -> Option<AppOverview> {
         header_image_url: parser::url(item, &[22, 3, 2]),
         screenshot_urls: image_urls(item, &[2]),
         video_url: parser::url(item, &[12, 0, 0, 3, 2]),
+        sale,
+        in_app_price_range: parser::nonempty_text(item, &[29, 0]),
+        in_play_pass: Some(has_field(item, 33)),
     })
 }
 

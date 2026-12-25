@@ -1,7 +1,7 @@
 use crate::{
     AppDetails, AppId, Availability, DescriptionTranslation, Error, RatingHistogram, Result,
     parser,
-    protocol::common::{record_overview, storefront_url},
+    protocol::common::{has_field, record_overview, storefront_url},
 };
 
 /// Parses one answer for each of the applications of a details request.
@@ -55,6 +55,7 @@ fn parse_payload(payload: &serde_json::Value, requested_id: AppId) -> Result<App
         available: availability.map(|status| status == Availability::Available),
         availability,
         offers_in_app_purchases: offers_in_app_purchases(root),
+        contains_ads: Some(has_field(root, 48)),
         android_version: parser::nonempty_text(root, &[140, 1, 1, 0, 0, 1]),
         developer_url: parser::nonempty_text(root, &[68, 1, 4, 2])
             .and_then(|link| storefront_url(&link)),

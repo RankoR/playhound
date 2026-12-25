@@ -156,6 +156,19 @@ fn parses_current_and_legacy_in_app_purchase_variants() {
 }
 
 #[test]
+fn reads_the_ads_declaration() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+
+    let mut root = app_root();
+    let app_id = AppId::new("com.example.app").unwrap();
+    let app = parse_app_html(&app_html_from_root(root.clone()), app_id.clone()).unwrap();
+    assert_eq!(app.contains_ads, Some(true));
+    set_path(&mut root, &[48], serde_json::Value::Null);
+    let app = parse_app_html(&app_html_from_root(root), app_id).unwrap();
+    assert_eq!(app.contains_ads, Some(false));
+}
+
+#[test]
 fn does_not_report_target_sdk_slot_as_android_version() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
     use serde_json::json;

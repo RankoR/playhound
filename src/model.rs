@@ -408,7 +408,10 @@ pub struct AppOverview {
     pub score_text: Option<String>,
     /// Exact price and display metadata, when present.
     pub price: Option<Money>,
-    /// Whether the application is free, when determinable.
+    /// Whether the application costs nothing at the moment, when determinable.
+    ///
+    /// This includes a paid application with a discount of 100 percent; see
+    /// [`sale`](Self::sale).
     pub is_free: Option<bool>,
     /// Localized short summary, when present.
     ///
@@ -437,6 +440,27 @@ pub struct AppOverview {
     pub screenshot_urls: Vec<Url>,
     /// Promotional video URL, when present.
     pub video_url: Option<Url>,
+    /// Running price reduction, when there is one.
+    pub sale: Option<Sale>,
+    /// Localized price range of in-app products, for example
+    /// `$0.99 - $99.99 per item`, when Google shows one.
+    pub in_app_price_range: Option<String>,
+    /// Whether Google Play Pass includes the application in the requested
+    /// country.
+    pub in_play_pass: Option<bool>,
+}
+
+/// A running reduction of the price of an application.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct Sale {
+    /// Price before the reduction.
+    pub original_price: Money,
+    /// Reduction in percent as Google shows it. Google leaves it out for some
+    /// sales; the two prices tell it then.
+    pub discount_percent: Option<u8>,
+    /// End of the sale.
+    pub ends: Option<Timestamp>,
 }
 
 /// Origin of a description that Google translated by machine.
@@ -493,6 +517,8 @@ pub struct AppDetails {
     pub availability: Option<Availability>,
     /// Whether the listing declares in-app purchases.
     pub offers_in_app_purchases: Option<bool>,
+    /// Whether the listing declares that the application shows ads.
+    pub contains_ads: Option<bool>,
     /// Required Android version text.
     pub android_version: Option<String>,
     /// Google Play page of the developer.
