@@ -2,6 +2,7 @@
 
 mod apps;
 mod clusters;
+mod events;
 mod home;
 mod pages;
 mod promotion;
@@ -11,6 +12,7 @@ mod sitemaps;
 
 pub(crate) use apps::AppsOperation;
 pub(crate) use clusters::{ClusterOperation, ClusterSource};
+pub(crate) use events::EventsOperation;
 pub(crate) use home::HomeOperation;
 pub(crate) use promotion::PromotionOperation;
 pub(crate) use review_history::ReviewHistoryOperation;

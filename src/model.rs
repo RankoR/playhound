@@ -995,6 +995,45 @@ string_enum!(
     }
 );
 
+/// Kind of an [`AppEvent`].
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AppEventKind {
+    /// Something that happens in the application for a limited time.
+    Event,
+    /// A price reduction or another offer.
+    Offer,
+    /// New content or functions in the application.
+    MajorUpdate,
+}
+
+/// An event, offer, or major update that a developer announces on the page of
+/// an application.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct AppEvent {
+    /// Google Play event identifier.
+    pub id: String,
+    /// Google Play page of the event.
+    pub url: Url,
+    /// Kind of the event. This is `None` for a kind that this version does not
+    /// know.
+    pub kind: Option<AppEventKind>,
+    /// Localized name of the kind, for example `Major update`, when present.
+    pub kind_text: Option<String>,
+    /// Localized title.
+    pub title: String,
+    /// Localized description, when present.
+    pub description: Option<String>,
+    /// Start, when present. It can be in the future.
+    pub start: Option<Timestamp>,
+    /// End, when present.
+    pub end: Option<Timestamp>,
+    /// Image URL, when present.
+    pub image_url: Option<Url>,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;

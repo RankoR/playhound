@@ -166,6 +166,8 @@ enum Command {
         #[arg(long, default_value_t = 50)]
         limit: usize,
     },
+    /// List the events, offers, and major updates of an application.
+    Events { app_id: String },
     /// Exercise every supported operation and report a summary.
     CheckAll {
         #[arg(long)]
@@ -418,6 +420,11 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             json_output,
             apps_human,
         ),
+        Command::Events { app_id } => output_slice(
+            &client.events(app_id.as_str()).await?,
+            json_output,
+            events_human,
+        ),
         Command::CheckAll {
             app_id,
             query,
@@ -666,6 +673,16 @@ fn versions_human(versions: &[playhound::ReviewVersion]) {
             title_prefix(version.title.as_deref()),
             version.text.as_deref().unwrap_or("")
         );
+    }
+}
+
+fn events_human(events: &[playhound::AppEvent]) {
+    for event in events {
+        let kind = event.kind_text.as_deref().unwrap_or("Unknown");
+        println!("[{kind}] {}", event.title);
+        if let (Some(start), Some(end)) = (event.start, event.end) {
+            println!("     {start} to {end}");
+        }
     }
 }
 

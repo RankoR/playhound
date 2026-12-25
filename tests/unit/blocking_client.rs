@@ -5,10 +5,10 @@ use crate::{
     Promotion,
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, home_row,
-        home_rpc, list_rpc, promotion_page_rpc, promotion_rpc, reviews_rpc, robots_txt,
-        search_card, search_page_rpc, search_rpc, similar_cluster, similar_rpc, sitemap_index_xml,
-        sitemap_xml, suggestions_rpc,
+        app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, event,
+        event_list_rpc, events_rpc, home_row, home_rpc, list_rpc, promotion_page_rpc,
+        promotion_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc, search_rpc,
+        similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -180,6 +180,16 @@ fn blocking_promotion_follows_continuation_pages() {
     let request = PromotionQuery::new(Promotion::TvGames).limit(0);
     let error = client.promotion(request).unwrap_err();
     assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+    assert_eq!(transport.requests.lock().unwrap().len(), 2);
+}
+
+#[test]
+fn blocking_events_loads_the_details() {
+    let details = event("1", "Example event", serde_json::json!([[2]]));
+    let transport = FakeBlockingTransport::new([event_list_rpc(&["1"]), events_rpc([Ok(details)])]);
+    let client = Client::with_test_transport(transport.clone());
+    let events = client.events("com.example.app").unwrap();
+    assert_eq!(events[0].title, "Example event");
     assert_eq!(transport.requests.lock().unwrap().len(), 2);
 }
 

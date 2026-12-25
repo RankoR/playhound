@@ -732,3 +732,80 @@ pub(crate) fn empty_promotion_rpc() -> String {
 pub(crate) fn promotion_page_rpc(cards: Vec<Value>, token: Option<&str>) -> String {
     rpc("qnKhOb", json!([plain_section(cards, token)]))
 }
+
+/// The answer of a call for a row of an application page, such as its events.
+fn app_row_rpc(id: &str, entries: Vec<Value>) -> String {
+    rpc(
+        id,
+        json!([null, [null, [[{"4": ["TRACKING"], "53": [entries, "Row"]}]]]]),
+    )
+}
+
+/// The answer of a call for a row of an application page that is not there.
+pub(crate) fn empty_app_row_rpc(id: &str) -> String {
+    rpc(
+        id,
+        json!([null, [null, null, null, [], false, ["TRACKING"]]]),
+    )
+}
+
+/// The event list of an application, with a link to each event.
+pub(crate) fn event_list_rpc(event_ids: &[&str]) -> String {
+    let entries = event_ids
+        .iter()
+        .map(|id| {
+            let mut entry = json!([]);
+            set_path(&mut entry, &[2, 1], json!("Example event"));
+            let link = format!("/store/apps/eventdetails/{id}");
+            set_path(&mut entry, &[7, 4, 2], json!(link));
+            entry
+        })
+        .collect();
+    app_row_rpc("ZittHe", entries)
+}
+
+/// The details of an event. `kind` is the field that tells its kind.
+pub(crate) fn event(event_id: &str, title: &str, kind: Value) -> Value {
+    let mut event = json!([]);
+    set_path(&mut event, &[0, 0], json!(event_id));
+    set_path(&mut event, &[1, 0], json!(title));
+    set_path(&mut event, &[1, 1], json!("Example <3 description"));
+    set_path(&mut event, &[2, 1, 0, 0, 0], json!(1_600_000_000));
+    set_path(&mut event, &[2, 1, 0, 1, 0], json!(1_600_003_600));
+    set_path(&mut event, &[3], json!(["Example kind", kind]));
+    set_path(
+        &mut event,
+        &[4, 0],
+        image("https://example.invalid/event.png"),
+    );
+    json!([[null, [[{"36": [null, null, null, null, event]}]]]])
+}
+
+/// The answer for an event that does not exist.
+pub(crate) fn missing_event() -> Value {
+    let mut page = json!([]);
+    set_path(
+        &mut page,
+        &[1, 4, 2],
+        json!("/store/apps/eventdetails/notfound"),
+    );
+    page
+}
+
+/// Answers to a batch of event calls, in order: a payload or a status code.
+pub(crate) fn events_rpc(answers: impl IntoIterator<Item = Result<Value, u32>>) -> String {
+    let rows = answers
+        .into_iter()
+        .enumerate()
+        .map(|(position, answer)| {
+            let tag = position.to_string();
+            match answer {
+                Ok(data) => {
+                    json!(["wrb.fr", "QegzEc", data.to_string(), null, null, null, tag])
+                }
+                Err(code) => json!(["wrb.fr", "QegzEc", null, null, null, [code], tag]),
+            }
+        })
+        .collect();
+    Value::Array(rows).to_string()
+}

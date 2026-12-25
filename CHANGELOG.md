@@ -108,6 +108,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   of a promotion: games in pre-registration or early access, and picks for
   tablets, Chromebooks, watches, cars, TVs, and PCs. Other promotions work by
   their identifier.
+- Add `Client::events` and `playhound events`, which read the events, offers,
+  and major updates of an application with their dates.
 
 ## [0.2.0] - 2026-12-25
 
