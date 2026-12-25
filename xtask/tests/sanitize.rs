@@ -24,6 +24,29 @@ fn replaces_identity_and_media_fields() {
 }
 
 #[test]
+fn replaces_both_texts_of_a_translated_description() {
+    let input = serde_json::json!({
+        "description": "Real App by Real Developer",
+        "description_html": "Real App by <b>Real Developer</b>",
+        "description_translation": {
+            "source_language": "German (Germany)",
+            "target_language": "English (United States)",
+            "original_description": "Echte App von Echter Entwickler",
+            "original_description_html": "Echte App von <b>Echter Entwickler</b>"
+        }
+    });
+    let output = sanitize(FixtureKind::App, input).unwrap();
+    let translation = &output["description_translation"];
+    assert_eq!(translation["original_description"], output["description"]);
+    assert_eq!(
+        translation["original_description_html"],
+        output["description_html"]
+    );
+    assert_eq!(output["description"], "Example application description.");
+    assert_eq!(translation["source_language"], "German (Germany)");
+}
+
+#[test]
 fn replaces_bare_suggestions() {
     let output = sanitize(
         FixtureKind::Suggestions,

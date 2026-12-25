@@ -1,5 +1,6 @@
 use crate::{
-    AppDetails, AppId, AppOverview, Availability, Error, Money, RatingHistogram, Result, parser,
+    AppDetails, AppId, AppOverview, Availability, DescriptionTranslation, Error, Money,
+    RatingHistogram, Result, parser,
     protocol::common::{description_html, developer_id, money, store_url},
 };
 
@@ -58,6 +59,7 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
 
     Ok(AppDetails {
         overview,
+        description_translation: description_translation(root),
         installs_text: parser::text(root, &[13, 0]),
         min_installs: parser::unsigned(root, &[13, 1]),
         max_installs: parser::unsigned(root, &[13, 2]),
@@ -84,6 +86,16 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         version: parser::text(root, &[140, 0, 0, 0]),
         recent_changes: parser::plain_text(root, &[144, 1, 1]),
         comments: Vec::new(),
+    })
+}
+
+fn description_translation(root: &serde_json::Value) -> Option<DescriptionTranslation> {
+    parser::nonempty_text(root, &[12, 0, 0, 1])?;
+    Some(DescriptionTranslation {
+        source_language: parser::nonempty_text(root, &[12, 1]),
+        target_language: parser::nonempty_text(root, &[12, 2]),
+        original_description: parser::plain_text(root, &[72, 0, 1]),
+        original_description_html: parser::text(root, &[72, 0, 1]),
     })
 }
 

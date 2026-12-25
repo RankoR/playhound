@@ -260,6 +260,49 @@ fn prefers_localized_description_and_decodes_html_text_fields() {
 }
 
 #[test]
+fn marks_machine_translated_descriptions_and_keeps_the_original() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+    use serde_json::json;
+
+    let app_id = AppId::new("com.example.app").unwrap();
+    let original = parse_app(&app_html_from_root(app_root()), app_id.clone()).unwrap();
+    assert_eq!(original.description_translation, None);
+
+    let mut root = app_root();
+    set_path(
+        &mut root,
+        &[12],
+        json!([
+            [[null, "Ligne une<br>Ligne deux"]],
+            "English (United States)",
+            "French (France)"
+        ]),
+    );
+    let translated = parse_app(&app_html_from_root(root), app_id).unwrap();
+    assert_eq!(
+        translated.overview.description.as_deref(),
+        Some("Ligne une\r\nLigne deux")
+    );
+    let translation = translated.description_translation.unwrap();
+    assert_eq!(
+        translation.source_language.as_deref(),
+        Some("English (United States)")
+    );
+    assert_eq!(
+        translation.target_language.as_deref(),
+        Some("French (France)")
+    );
+    assert_eq!(
+        translation.original_description,
+        original.overview.description
+    );
+    assert_eq!(
+        translation.original_description_html,
+        original.overview.description_html
+    );
+}
+
+#[test]
 fn reads_every_field_when_the_record_tail_is_folded() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, fold_tail};
 

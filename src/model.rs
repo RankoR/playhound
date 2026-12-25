@@ -411,6 +411,24 @@ pub struct AppOverview {
     pub description_html: Option<String>,
 }
 
+/// Origin of a description that Google translated by machine.
+///
+/// Google detects the original language itself and can be wrong: the original
+/// may already be in the requested language and equal the translation.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct DescriptionTranslation {
+    /// Name of the language that Google reports for the original text, written
+    /// in the requested language, for example `German (Germany)`.
+    pub source_language: Option<String>,
+    /// Name of the language of the translation, in the same form.
+    pub target_language: Option<String>,
+    /// Plain-text description by the developer.
+    pub original_description: Option<String>,
+    /// Description markup by the developer.
+    pub original_description_html: Option<String>,
+}
+
 /// Complete application metadata.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
@@ -418,6 +436,11 @@ pub struct AppDetails {
     #[serde(flatten)]
     /// Fields shared with search and collection results.
     pub overview: AppOverview,
+    /// Set when `overview.description` is a machine translation by Google, with
+    /// the text the developer wrote.
+    ///
+    /// Google may translate `overview.summary` in the same way, without a mark.
+    pub description_translation: Option<DescriptionTranslation>,
     /// Localized install-count text.
     pub installs_text: Option<String>,
     /// Lower bound of the install count.
