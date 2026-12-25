@@ -131,6 +131,33 @@ pub(crate) fn similar_request(app_id: &AppId, locale: &Locale) -> HttpRequest {
     rpc_request("ag2B9c", &inner, locale, Vec::new())
 }
 
+pub(crate) fn developer_apps_request(developer_id: &str, locale: &Locale) -> HttpRequest {
+    // An item is an ID with its type; 8 is a developer.
+    let inner = json!([
+        null,
+        null,
+        [null, cluster_page_spec(), null, [developer_id, 8]],
+        null,
+        [1]
+    ]);
+    rpc_request("MRTdke", &inner, locale, Vec::new())
+}
+
+/// Numbers of the record fields that [`super::developer`] reads.
+const DEVELOPER_FIELDS: [u16; 5] = [1, 2, 3, 5, 6];
+
+pub(crate) fn developer_request(developer_id: &str, locale: &Locale) -> HttpRequest {
+    let inner = json!([
+        null,
+        null,
+        [DEVELOPER_FIELDS],
+        null,
+        null,
+        [[developer_id, 8]]
+    ]);
+    rpc_request("Ws7gDc", &inner, locale, Vec::new())
+}
+
 pub(crate) fn cluster_page_request(token: &str, locale: &Locale) -> HttpRequest {
     let inner = json!([[null, cluster_page_spec(), null, token], [1]]);
     rpc_request("qnKhOb", &inner, locale, Vec::new())

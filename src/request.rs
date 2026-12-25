@@ -276,8 +276,92 @@ impl From<String> for SimilarQuery {
     }
 }
 
+/// Request for the profile of a developer.
+#[must_use = "a request has no effect until passed to a client"]
+#[derive(Clone, Debug)]
+pub struct DeveloperRequest {
+    pub(crate) developer_id: String,
+    pub(crate) locale: Option<Locale>,
+}
+impl DeveloperRequest {
+    /// Creates a request from the numeric developer ID, not the name.
+    /// Validation occurs before transmission.
+    pub fn new(developer_id: impl Into<String>) -> Self {
+        Self {
+            developer_id: developer_id.into(),
+            locale: None,
+        }
+    }
+    /// Overrides the client locale.
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = Some(locale);
+        self
+    }
+}
+impl From<&str> for DeveloperRequest {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for DeveloperRequest {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+
+/// Request for the applications of a developer.
+#[must_use = "a query has no effect until passed to a client"]
+#[derive(Clone, Debug)]
+pub struct DeveloperAppsQuery {
+    pub(crate) developer_id: String,
+    pub(crate) limit: usize,
+    pub(crate) locale: Option<Locale>,
+}
+impl DeveloperAppsQuery {
+    /// Creates a request from the numeric developer ID, not the name, with a
+    /// default limit of 20. Validation occurs before transmission.
+    pub fn new(developer_id: impl Into<String>) -> Self {
+        Self {
+            developer_id: developer_id.into(),
+            limit: 20,
+            locale: None,
+        }
+    }
+    /// Sets the maximum number of results, following continuation pages as needed.
+    pub fn limit(mut self, limit: usize) -> Self {
+        self.limit = limit;
+        self
+    }
+    /// Overrides the client locale.
+    pub fn locale(mut self, locale: Locale) -> Self {
+        self.locale = Some(locale);
+        self
+    }
+}
+impl From<&str> for DeveloperAppsQuery {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for DeveloperAppsQuery {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+
 pub(crate) fn validate_app_id(value: &str) -> crate::Result<AppId> {
     AppId::new(value)
+}
+/// Google answers a name with an empty list, so a wrong kind of ID must not be sent.
+pub(crate) fn validate_developer_id(value: &str) -> crate::Result<()> {
+    if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        Err(crate::Error::invalid(
+            "developer_id",
+            "must be the numeric developer ID",
+        ))
+    } else {
+        Ok(())
+    }
 }
 pub(crate) fn validate_nonempty(field: &'static str, value: &str) -> crate::Result<()> {
     if value.trim().is_empty() {

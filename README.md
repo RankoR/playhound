@@ -10,8 +10,8 @@ provides:
 - an async-first Rust library;
 - an optional native blocking client;
 - a command-line interface;
-- application details, search, collections, similar applications, reviews, and
-  suggestions;
+- application details, search, collections, similar applications, developers,
+  reviews, and suggestions;
 - HTTP, HTTPS, SOCKS5, and SOCKS5h proxy support;
 - localized requests, throttling, bounded retries, and response-size limits;
 - Serde-compatible public models and structured errors.
@@ -52,6 +52,8 @@ all applicable terms and laws.
 | Search | `Client::search` | `playhound search` | `Vec<AppOverview>` |
 | Collections | `Client::list` | `playhound list` | `Vec<AppOverview>` |
 | Similar applications | `Client::similar` | `playhound similar` | `Vec<AppOverview>` |
+| Applications of a developer | `Client::developer_apps` | `playhound developer-apps` | `Vec<AppOverview>` |
+| Developer profile | `Client::developer` | `playhound developer` | `Option<Developer>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | Suggestions | `Client::suggestions` | `playhound suggest` | `Vec<String>` |
 
@@ -379,6 +381,43 @@ depends on the country and does not hold the application itself. It is empty whe
 Google shows no such group, for example for a new application or for the only
 application of a developer. If fetching or parsing a continuation page fails, the
 error is returned rather than partial results.
+
+### Developers
+
+`developer_apps` lists the applications of a developer, and `developer` reads
+the public profile. Both take the numeric developer ID. Every developer has one,
+with or without a branded page, and application details hold it:
+
+```rust
+use playhound::{Client, DeveloperAppsQuery};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let app = client.app("com.example.app").await?;
+if let Some(id) = app.overview.developer_id {
+    let apps = client
+        .developer_apps(DeveloperAppsQuery::new(id.as_str()).limit(100))
+        .await?;
+    let profile = client.developer(id).await?;
+    println!("{} applications, {profile:?}", apps.len());
+}
+# Ok(())
+# }
+```
+
+The default limit is 20. Google lists at most about 150 applications of one
+developer, and only those of the requested country. The list is empty for an
+unknown ID and for a developer without applications in the country; Google gives
+the same answer for both. If fetching or parsing a continuation page fails, the
+error is returned rather than partial results.
+
+Only a developer with a branded page has a profile. For any other developer, and
+for an unknown ID, `developer` returns `None`.
+
+A developer name is not an ID and fails validation. Search and collection
+results hold only the name; get the ID from the details of one of the
+applications, or list the others at once with `AppCluster::SameDeveloper`. With
+nothing but the exact name, search for `pub:<name>`.
 
 ### Reviews
 
@@ -746,6 +785,12 @@ let for_ads = app.data_safety.is_some_and(|safety| {
 # }
 ```
 
+### `Developer`
+
+`Developer` contains the numeric `developer_id`, the `name`, and the `store_url`
+of the developer page, plus an optional website, plain-text description, icon,
+and header image.
+
 ### `Money`
 
 Prices use integer micros to avoid floating-point loss:
@@ -960,6 +1005,18 @@ playhound similar --cluster same-developer --limit 100 --json <APP_ID>
 
 JSON output is an array of `AppOverview` objects.
 
+### Developers
+
+```console
+playhound developer <DEVELOPER_ID>
+playhound developer-apps [--limit <N>] <DEVELOPER_ID>
+```
+
+`<DEVELOPER_ID>` is the numeric `developer_id` from application details. The
+default limit is 20. With `--json`, `developer` prints a `Developer` object, or
+`null` for a developer without a profile, and `developer-apps` prints an array
+of `AppOverview` objects.
+
 ### Reviews
 
 ```console
@@ -1007,8 +1064,9 @@ playhound check-all \
 ```
 
 `check-all` runs app details, search, the default collection, one review page,
-similar applications, and suggestions. It prints one status per operation, or a
-structured report with `--json`. It exits nonzero if any operation fails.
+similar applications, the developer of the application, and suggestions. It
+prints one status per operation, or a structured report with `--json`. It exits
+nonzero if any operation fails.
 
 This command is intended for an explicitly manual compatibility check. It
 contacts the live storefront and is never run by the test suite or CI.

@@ -4,8 +4,8 @@ use std::collections::VecDeque;
 use crate::{
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_rpc, list_rpc, reviews_rpc, search_card, search_page_rpc, search_rpc, similar_cluster,
-        similar_rpc, suggestions_rpc,
+        app_rpc, developer_apps_rpc, developer_record, developer_rpc, list_rpc, reviews_rpc,
+        search_card, search_page_rpc, search_rpc, similar_cluster, similar_rpc, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -83,6 +83,8 @@ fn blocking_client_exercises_every_operation_without_network() {
         list_rpc(),
         reviews_rpc(),
         similar_rpc(vec![similar_cluster(&["com.example.similar"], None)]),
+        developer_rpc(&developer_record()),
+        developer_apps_rpc(&["com.example.one"], None),
         suggestions_rpc(),
     ]);
     let client = Client::with_test_transport(transport.clone());
@@ -113,8 +115,12 @@ fn blocking_client_exercises_every_operation_without_network() {
             .as_str(),
         "com.example.similar"
     );
+    let developer = client.developer("1000000000000000001").unwrap().unwrap();
+    assert_eq!(developer.name, "Example Developer");
+    let apps = client.developer_apps("1000000000000000001").unwrap();
+    assert_eq!(apps[0].app_id.as_str(), "com.example.one");
     assert_ne!(client.suggestions("example").unwrap(), Vec::<String>::new());
-    assert_eq!(transport.requests.lock().unwrap().len(), 7);
+    assert_eq!(transport.requests.lock().unwrap().len(), 9);
 }
 
 #[test]

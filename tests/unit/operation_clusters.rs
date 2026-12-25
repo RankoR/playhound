@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     Error, ErrorKind,
     test_support::fixtures::{
-        cluster_page_rpc, rejected_rpc, rpc_calls, similar_cluster, similar_rpc,
+        cluster_page_rpc, developer_apps_rpc, rejected_rpc, rpc_calls, similar_cluster, similar_rpc,
     },
 };
 
@@ -101,4 +101,23 @@ fn a_failed_page_is_an_error() {
         let (apps, _) = drive(similar(), 5, [Ok(first(Some("NEXT"))), second]);
         assert_eq!(apps.unwrap_err().kind(), kind);
     }
+}
+
+#[test]
+fn developer_applications_follow_the_same_pages() {
+    let source = ClusterSource::Developer {
+        developer_id: "1000000000000000001".into(),
+    };
+    let (apps, requests) = drive(
+        source,
+        5,
+        [
+            developer_apps_rpc(&["com.example.one"], Some("NEXT")),
+            cluster_page_rpc(&["com.example.two"], None),
+        ]
+        .map(Ok),
+    );
+    assert_eq!(ids(&apps.unwrap()), ["com.example.one", "com.example.two"]);
+    assert_eq!(rpc_calls(&requests[0])[0].0, "MRTdke");
+    assert_eq!(rpc_calls(&requests[1])[0].1[0][3], "NEXT");
 }

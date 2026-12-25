@@ -75,6 +75,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   details from the page of the website, where the declaration is missing.
 - Add `Client::similar` and `playhound similar`, which list similar applications
   or, with `AppCluster::SameDeveloper`, others of the same developer.
+- Add `Client::developer_apps` and `playhound developer-apps`, which list the
+  applications of a developer, and `Client::developer` and `playhound developer`,
+  which read the profile of a developer with a branded page. They take the
+  numeric `developer_id` of application details.
 
 ## [0.2.0] - 2026-12-25
 

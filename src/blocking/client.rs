@@ -5,12 +5,16 @@ use std::{
 };
 
 use crate::{
-    AppDetails, AppOverview, AppRequest, AppsRequest, Error, ListQuery, Locale, Page, Proxy,
-    Result, RetryPolicy, Review, ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
+    AppDetails, AppOverview, AppRequest, AppsRequest, Developer, DeveloperAppsQuery,
+    DeveloperRequest, Error, ListQuery, Locale, Page, Proxy, Result, RetryPolicy, Review,
+    ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
     config::ClientConfig,
     operation::{AppsOperation, ClusterOperation, ClusterSource, Operation, SearchOperation},
     protocol,
-    request::{validate_app_id, validate_limit, validate_nonempty, validate_review_page_size},
+    request::{
+        validate_app_id, validate_developer_id, validate_limit, validate_nonempty,
+        validate_review_page_size,
+    },
     transport::HttpRequest,
 };
 
@@ -304,6 +308,52 @@ impl Client {
             cluster: request.cluster,
         };
         self.run(ClusterOperation::new(source, request.limit, locale))
+    }
+
+    /// Lists the applications of a developer by the numeric developer ID.
+    ///
+    /// Every developer has such an ID, with or without a branded page; it is in
+    /// [`AppOverview::developer_id`] of application details. Continuation pages
+    /// are followed up to the requested limit. Google lists at most about 150
+    /// applications, and only those of the requested country.
+    ///
+    /// The result is empty for an unknown ID and for a developer without
+    /// applications in the country. Google gives the same answer for both.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response. If fetching or parsing a continuation page fails, the
+    /// error is returned rather than partial results from earlier pages.
+    pub fn developer_apps(
+        &self,
+        request: impl Into<DeveloperAppsQuery>,
+    ) -> Result<Vec<AppOverview>> {
+        let request = request.into();
+        validate_developer_id(&request.developer_id)?;
+        validate_limit("developer-apps limit", request.limit)?;
+        let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
+        let source = ClusterSource::Developer {
+            developer_id: request.developer_id,
+        };
+        self.run(ClusterOperation::new(source, request.limit, locale))
+    }
+
+    /// Fetches the profile of a developer by the numeric developer ID.
+    ///
+    /// Returns `None` when there is no profile. Only developers with a branded
+    /// page have one, and Google gives the same answer for an unknown ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response.
+    pub fn developer(&self, request: impl Into<DeveloperRequest>) -> Result<Option<Developer>> {
+        let request = request.into();
+        validate_developer_id(&request.developer_id)?;
+        let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
+        let wire = protocol::developer_request(&request.developer_id, locale);
+        protocol::parse_developer(&self.execute(wire)?, &request.developer_id)
     }
 
     fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

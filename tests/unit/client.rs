@@ -1,8 +1,9 @@
 use super::*;
 use crate::{
     test_support::fixtures::{
-        app_root, app_rpc, apps_rpc, cluster, cluster_page_rpc, current_search_html, rejected_rpc,
-        search_card, search_page_rpc, search_rpc, similar_rpc,
+        app_root, app_rpc, apps_rpc, cluster, cluster_page_rpc, current_search_html,
+        developer_apps_rpc, developer_record, developer_rpc, rejected_rpc, search_card,
+        search_page_rpc, search_rpc, similar_rpc,
     },
     transport::{HttpResponse, test_support::FakeTransport},
 };
@@ -128,6 +129,41 @@ async fn similar_returns_the_selected_cluster_over_several_pages() {
     }
 }
 
+#[tokio::test]
+async fn developer_operations_take_the_numeric_id() {
+    const ID: &str = "1000000000000000001";
+    let transport = FakeTransport::new([
+        ok(developer_apps_rpc(&["com.example.one"], Some("NEXT"))),
+        ok(cluster_page_rpc(&["com.example.two"], None)),
+        ok(developer_rpc(&developer_record())),
+        ok(rejected_rpc("Ws7gDc", 5)),
+    ]);
+    let client = Client::with_test_transport(transport.clone());
+    let locale = Locale::new("de", "at").unwrap();
+    let query = DeveloperAppsQuery::new(ID).limit(5).locale(locale.clone());
+    assert_eq!(client.developer_apps(query).await.unwrap().len(), 2);
+    let request = DeveloperRequest::new(ID).locale(locale);
+    let developer = client.developer(request).await.unwrap().unwrap();
+    assert_eq!(developer.name, "Example Developer");
+    for request in transport.requests.lock().unwrap().iter() {
+        assert!(request.query.contains(&("gl".into(), "at".into())));
+    }
+    assert_eq!(client.developer(ID).await.unwrap(), None);
+}
+
+#[tokio::test]
+async fn a_developer_name_is_not_an_id() {
+    let transport = FakeTransport::new([]);
+    let client = Client::with_test_transport(transport.clone());
+    for id in ["", "Example Developer", "12a"] {
+        let error = client.developer(id).await.unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+        let error = client.developer_apps(id).await.unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::InvalidInput);
+    }
+    assert!(transport.requests.lock().unwrap().is_empty());
+}
+
 #[test]
 fn operation_futures_can_be_spawned() {
     fn assert_send<T: Send>(_: &T) {}
@@ -135,6 +171,8 @@ fn operation_futures_can_be_spawned() {
     assert_send(&client.search("example"));
     assert_send(&client.app("com.example.app"));
     assert_send(&client.similar("com.example.app"));
+    assert_send(&client.developer("1000000000000000001"));
+    assert_send(&client.developer_apps("1000000000000000001"));
     assert_send(&client.apps(AppsRequest::new(["com.example.app"])));
 }
 

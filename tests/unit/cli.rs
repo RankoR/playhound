@@ -17,6 +17,14 @@ fn parses_all_cli_subcommands_without_network() {
             "same-developer",
             "com.example.app",
         ],
+        vec!["playhound", "developer", "1000000000000000001"],
+        vec![
+            "playhound",
+            "developer-apps",
+            "--limit",
+            "100",
+            "1000000000000000001",
+        ],
         vec!["playhound", "suggest", "example"],
         vec![
             "playhound",
@@ -89,5 +97,21 @@ fn a_batch_fails_only_for_errors_other_than_missing_applications() {
         Err::<(), _>(Error::RateLimited { retry_after: None }),
     ])
     .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::HttpStatus);
+}
+
+#[test]
+fn developer_checks_fail_without_a_developer_id() {
+    let mut app: playhound::AppDetails =
+        serde_json::from_str(include_str!("../fixtures/live/app.json")).unwrap();
+    app.overview.developer_id = Some("1000000000000000001".into());
+    let developer_id = checked_developer_id(&Ok(app.clone())).unwrap();
+    assert_eq!(developer_id, "1000000000000000001");
+
+    app.overview.developer_id = None;
+    let error = checked_developer_id(&Ok(app)).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::UnexpectedResponse);
+    let failed = Err(Error::HttpStatus { status: 403 });
+    let error = checked_developer_id(&failed).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::HttpStatus);
 }

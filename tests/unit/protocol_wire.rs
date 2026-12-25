@@ -147,3 +147,28 @@ fn cluster_calls_share_one_page_specification() {
         )]
     );
 }
+
+#[test]
+fn developer_calls_name_an_item_of_the_developer_type() {
+    let locale = Locale::new("pt", "br").unwrap();
+    let item = json!(["1000000000000000001", 8]);
+    let wire = developer_apps_request("1000000000000000001", &locale);
+    assert!(wire.query.contains(&("gl".into(), "br".into())));
+    let page = json!([[3, [50, 100]], null, null, [1, 8]]);
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "MRTdke".to_owned(),
+            json!([null, null, [null, page, null, item], null, [1]])
+        )]
+    );
+    let wire = developer_request("1000000000000000001", &locale);
+    assert!(wire.query.contains(&("hl".into(), "pt".into())));
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "Ws7gDc".to_owned(),
+            json!([null, null, [[1, 2, 3, 5, 6]], null, null, [item]])
+        )]
+    );
+}
