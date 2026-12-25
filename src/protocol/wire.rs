@@ -2,8 +2,8 @@ use reqwest::Method;
 use serde_json::{Value, json};
 
 use crate::{
-    AppId, ListQuery, Locale, PriceFilter, ReviewQuery, SearchQuery, SuggestionQuery,
-    transport::HttpRequest,
+    AppId, DeviceType, ListQuery, Locale, PriceFilter, ReviewQuery, ReviewSentiment, SearchQuery,
+    SuggestionQuery, transport::HttpRequest,
 };
 
 const RPC_PATH: &str = "/_/PlayStoreUi/data/batchexecute";
@@ -194,11 +194,46 @@ pub(crate) fn review_request(
                 request.page_token.as_ref().map(crate::PageToken::expose)
             ],
             null,
-            []
+            review_filters(request)
         ],
         [app_id.as_str(), 7]
     ]);
     rpc_request("UsvDTd", &inner, locale, Vec::new())
+}
+
+/// Builds the filter message. A continuation needs it too: the page token holds
+/// only the order and the position.
+fn review_filters(request: &ReviewQuery) -> Value {
+    json!([
+        null,
+        request.score,
+        request.device_codename,
+        request.app_version_code,
+        null,
+        null,
+        request.sentiment.map(|sentiment| match sentiment {
+            ReviewSentiment::Positive => 1,
+            ReviewSentiment::Critical => 2,
+        }),
+        null,
+        request.device_type.map(device_filter_value),
+        request.keyword
+    ])
+}
+
+/// Number of a device type in the review filter. Review rows and the details
+/// call number the same types differently.
+const fn device_filter_value(device_type: DeviceType) -> u8 {
+    match device_type {
+        DeviceType::Phone => 2,
+        DeviceType::Tablet => 3,
+        DeviceType::Watch => 4,
+        DeviceType::Chromebook => 5,
+        DeviceType::Tv => 6,
+        DeviceType::Car => 7,
+        DeviceType::Pc => 8,
+        DeviceType::Xr => 9,
+    }
 }
 
 pub(crate) fn suggestion_request(request: &SuggestionQuery, locale: &Locale) -> HttpRequest {

@@ -115,3 +115,53 @@ fn developer_checks_fail_without_a_developer_id() {
     let error = checked_developer_id(&failed).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::HttpStatus);
 }
+
+#[test]
+fn review_filter_options_reach_the_query() {
+    let parse = |options: &[&str]| {
+        let args = ["playhound", "reviews", "com.example.app"];
+        Cli::try_parse_from(args.iter().chain(options)).map(|cli| match cli.command {
+            Command::Reviews { filters, .. } => {
+                format!("{:?}", filters.apply(ReviewQuery::new("com.example.app")))
+            }
+            _ => unreachable!("the reviews command was given"),
+        })
+    };
+    let query = ReviewQuery::new("com.example.app");
+    assert_eq!(parse(&[]).unwrap(), format!("{query:?}"));
+    let expected = query
+        .clone()
+        .score(2)
+        .device_codename("example")
+        .app_version_code(42);
+    assert_eq!(
+        parse(&[
+            "--score",
+            "2",
+            "--device-codename",
+            "example",
+            "--app-version-code",
+            "42"
+        ])
+        .unwrap(),
+        format!("{expected:?}")
+    );
+    let expected = query
+        .sentiment(ReviewSentiment::Critical)
+        .device_type(DeviceType::Tv)
+        .keyword("two words");
+    assert_eq!(
+        parse(&[
+            "--sentiment",
+            "critical",
+            "--device-type",
+            "tv",
+            "--keyword",
+            "two words"
+        ])
+        .unwrap(),
+        format!("{expected:?}")
+    );
+    assert!(parse(&["--device-type", "fridge"]).is_err());
+    assert!(parse(&["--sentiment", "neutral"]).is_err());
+}

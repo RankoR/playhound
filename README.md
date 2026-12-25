@@ -447,8 +447,54 @@ is 4500. Google Play returns an empty review list both when an application has
 no reviews in the requested locale and when the application ID does not exist,
 so `reviews` returns an empty `Page` in both cases.
 
+Filters narrow the list on Google's side:
+
+```rust
+use playhound::{Client, DeviceType, ReviewQuery};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+let page = client
+    .reviews(
+        ReviewQuery::new("com.example.app")
+            .score(1)
+            .device_type(DeviceType::Tablet)
+            .keyword("login"),
+    )
+    .await?;
+# Ok(())
+# }
+```
+
+| Filter | Keeps reviews |
+| --- | --- |
+| `score` | with this number of stars, 1 through 5 |
+| `sentiment` | that Google selected as positive (4 or 5 stars) or critical (1 to 3 stars) |
+| `device_type` | written on a phone, tablet, watch, Chromebook, TV, car, PC, or XR device |
+| `keyword` | that contain a word or phrase, also in an inflected form |
+| `device_codename` | written on one device model, by its Android codename (`Build.DEVICE`) |
+| `app_version_code` | written for one build, by its Android version code |
+
+Google leaves many reviews, mostly short ones, out of both `sentiment` groups.
+Use `score` when you need every review.
+
+Google searches for a `keyword` only when the country is `us` and answers with an
+empty list for any other country, so PlayHound returns `InvalidInput` there. The
+language still selects the reviews: `Locale::new("de", "us")` searches German
+reviews. A keyword page can hold fewer reviews than requested, and Google changes
+the text slightly, for example it can drop emoji. `score` and `sentiment` next to
+`keyword` can match an earlier version of an edited review, so check
+`Review::score` when it matters.
+
+Google combines the filters, with four exceptions. It refuses `keyword` together
+with `ReviewSort::Rating`. It ignores `app_version_code` next to `keyword`,
+`score` next to `sentiment`, and `device_type` next to `device_codename`.
+PlayHound returns `InvalidInput` for these four pairs, because the answer would
+hold reviews that you excluded.
+
 Review pagination tokens are opaque. Pass them back unchanged and keep the sort
-order they were issued for:
+order and the filters of the first request. A token does not hold the filters:
+without them the next page is not filtered.
 
 ```rust
 use playhound::{Client, ReviewQuery};
@@ -821,8 +867,14 @@ comparison and storage.
 ### Reviews and pages
 
 `Review` includes the review ID, user display information, time of the last edit,
-score, title/body, optional `DeveloperReply`, application version, and helpful-vote
-count.
+score, title/body, optional `DeveloperReply` with the name of the developer,
+application version, helpful-vote count, device type, and an edit mark.
+
+`answers` holds what the reviewer answered to Google's questions about the
+application. Google sends a key such as `vaf_app_quality_performance`, not the
+text of the question, and a number: `Yes`, `No`, `NotSure`, or a `Rating` from 1
+through 5. Google does not document these numbers; PlayHound derives their
+meaning from the scores of the reviews.
 
 `Page<T>` contains:
 
@@ -1039,6 +1091,12 @@ Review-specific options:
 | `--page-size <N>` | 1 through 4500 | 100 |
 | `--page-token <TOKEN>` | Opaque token | None |
 | `--pages <N>` | Positive integer | 1 |
+| `--score <N>` | 1 through 5 | None |
+| `--sentiment <SENTIMENT>` | `positive`, `critical` | None |
+| `--device-type <TYPE>` | `phone`, `tablet`, `watch`, `chromebook`, `tv`, `car`, `pc`, `xr` | None |
+| `--keyword <TEXT>` | Word or phrase, only with `--country us` | None |
+| `--device-codename <NAME>` | Android codename (`Build.DEVICE`) | None |
+| `--app-version-code <N>` | Android version code | None |
 
 Examples:
 
@@ -1047,7 +1105,11 @@ playhound reviews <APP_ID>
 playhound reviews --sort helpfulness --page-size 25 <APP_ID>
 playhound reviews --page-size 50 --pages 3 --json <APP_ID>
 playhound reviews --page-token "<OPAQUE_TOKEN>" --json <APP_ID>
+playhound reviews --score 1 --device-type tablet --keyword "login" <APP_ID>
 ```
+
+Some filters cannot be combined; see [Reviews](#reviews). With `--page-token`,
+repeat the filters of the first command.
 
 The CLI follows at most `--pages` review pages and stops early when no token is
 returned or a token repeats. JSON output is one accumulated array of reviews,

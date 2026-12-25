@@ -604,6 +604,8 @@ pub struct DeveloperReply {
     pub text: String,
     /// Reply instant.
     pub date: Option<Timestamp>,
+    /// Name of the developer who replied, when present.
+    pub author_name: Option<String>,
 }
 
 /// A normalized Google Play review.
@@ -630,6 +632,18 @@ pub struct Review {
     pub app_version: Option<String>,
     /// Helpful-vote count.
     pub thumbs_up: Option<u64>,
+    /// Kind of device the reviewer used.
+    ///
+    /// This is `None` when Google sends no device or one that this version does
+    /// not know.
+    pub device_type: Option<DeviceType>,
+    /// Whether Google marks the review as edited after its creation.
+    #[serde(default)]
+    pub edited: bool,
+    /// Answers to the questions that Google asks next to a review. Empty when
+    /// the reviewer answered none.
+    #[serde(default)]
+    pub answers: Vec<ReviewAnswer>,
 }
 
 /// Opaque continuation token.
@@ -703,6 +717,75 @@ pub struct Developer {
     pub icon_url: Option<Url>,
     /// Header artwork URL, when present.
     pub header_image_url: Option<Url>,
+}
+
+/// Kind of Android device.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum DeviceType {
+    /// Phone.
+    Phone,
+    /// Tablet.
+    Tablet,
+    /// Watch with Wear OS.
+    Watch,
+    /// Chromebook.
+    Chromebook,
+    /// Television with Android TV or Google TV.
+    Tv,
+    /// Car with Android Automotive.
+    Car,
+    /// Windows computer with Google Play Games on PC.
+    Pc,
+    /// Headset or glasses with Android XR.
+    Xr,
+}
+
+/// Review filter by the general opinion of the reviewer.
+///
+/// Google leaves many reviews out of both groups, mostly short ones. Use
+/// [`ReviewQuery::score`](crate::ReviewQuery::score) to get every review with a
+/// given score.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum ReviewSentiment {
+    /// A selection of reviews with four or five stars.
+    Positive,
+    /// A selection of reviews with one to three stars.
+    Critical,
+}
+
+/// Answer of a reviewer to one question of Google about the application.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct ReviewAnswer {
+    /// Google's key of the question, for example `vaf_app_quality_performance`.
+    ///
+    /// Google does not send the text of the question.
+    pub question: String,
+    /// The answer. This is `None` when Google sends the question alone or an
+    /// answer that this version does not know.
+    pub answer: Option<AnswerValue>,
+}
+
+/// Value of a [`ReviewAnswer`].
+///
+/// Google sends numbers without labels. The meaning of the first three values
+/// follows from how they go together with the review scores.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum AnswerValue {
+    /// Yes.
+    Yes,
+    /// No.
+    No,
+    /// Not sure.
+    NotSure,
+    /// A rating from one, the worst, through five.
+    Rating(u8),
 }
 
 #[cfg(test)]

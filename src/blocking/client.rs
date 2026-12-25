@@ -13,7 +13,7 @@ use crate::{
     protocol,
     request::{
         validate_app_id, validate_developer_id, validate_limit, validate_nonempty,
-        validate_review_page_size,
+        validate_review_query,
     },
     transport::HttpRequest,
 };
@@ -259,18 +259,19 @@ impl Client {
 
     /// Fetches one review page.
     ///
-    /// Returns an empty page when the application has no reviews in the requested
-    /// locale or does not exist (Google Play returns an empty list for both).
+    /// Returns an empty page when the application has no matching reviews in the
+    /// requested locale or does not exist (Google Play returns an empty list for
+    /// both).
     ///
     /// # Errors
     ///
     /// Returns an error for invalid input, transport failure, a rejected call, or
     /// an unrecognized upstream response.
     pub fn reviews(&self, request: ReviewQuery) -> Result<Page<Review>> {
-        let app_id = validate_app_id(&request.app_id)?;
-        validate_review_page_size(request.page_size)?;
         let locale = request.locale.as_ref().unwrap_or(&self.config.locale);
-        protocol::parse_reviews(&self.execute(protocol::review_request(&request, &app_id, locale))?)
+        let app_id = validate_review_query(&request, locale)?;
+        let wire = protocol::review_request(&request, &app_id, locale);
+        protocol::parse_reviews(&self.execute(wire)?, request.keyword.is_some())
     }
 
     /// Fetches Google Play search suggestions.

@@ -87,3 +87,36 @@ fn new_charts_and_categories_have_typed_values() {
         assert_eq!(category.as_str(), wire);
     }
 }
+
+#[test]
+fn reviews_saved_by_an_earlier_version_still_deserialize() {
+    let review: Review = serde_json::from_value(serde_json::json!({
+        "id": "example-id",
+        "user_name": "Example User",
+        "score": 4,
+        "developer_reply": {"text": "Example reply", "date": null}
+    }))
+    .unwrap();
+    assert!(!review.edited);
+    assert_eq!(review.answers, Vec::new());
+    assert_eq!(review.device_type, None);
+    assert_eq!(review.developer_reply.unwrap().author_name, None);
+}
+
+#[test]
+fn review_enums_have_readable_json_forms() {
+    let answer = |answer| ReviewAnswer {
+        question: "vaf_example".into(),
+        answer,
+    };
+    let json = serde_json::to_value([
+        answer(Some(AnswerValue::NotSure)),
+        answer(Some(AnswerValue::Rating(5))),
+        answer(None),
+    ])
+    .unwrap();
+    assert_eq!(json[0]["answer"], "not_sure");
+    assert_eq!(json[1]["answer"], serde_json::json!({"rating": 5}));
+    assert_eq!(json[2]["answer"], serde_json::Value::Null);
+    assert_eq!(serde_json::to_value(DeviceType::Tv).unwrap(), "tv");
+}
