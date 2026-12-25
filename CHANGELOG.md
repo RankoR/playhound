@@ -38,6 +38,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 - The age range of a collection request takes effect. It was sent in a place
   that Google ignores.
 - Document that a chart holds at most 200 applications.
+- Add the `TopNewFree`, `TopNewPaid`, and `Trending` collections, six
+  `FAMILY_*` categories, and the Android Auto category.
 
 ## [0.2.0] - 2026-12-25
 
