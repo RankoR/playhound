@@ -99,9 +99,27 @@ fn find_rpc_inner(value: &Value, rpc_id: &str) -> Result<Option<Value>> {
     Ok(None)
 }
 
+/// Walks a path of zero-based protobuf field indexes through nested messages.
+///
+/// Field `n` of a message normally sits at index `n - 1` of its JSON array. The
+/// storefront may instead fold any run of fields into one trailing object keyed
+/// by the decimal field number, for example `["title", {"146": [...]}]`. Both
+/// forms can appear for the same message, so every lookup accepts either.
 pub(crate) fn at<'a>(value: &'a Value, path: &[usize]) -> Option<&'a Value> {
     path.iter()
-        .try_fold(value, |current, index| current.as_array()?.get(*index))
+        .try_fold(value, |current, index| field(current, *index))
+}
+
+fn field(message: &Value, index: usize) -> Option<&Value> {
+    let items = message.as_array()?;
+    let Some((Value::Object(folded), positional)) = items.split_last() else {
+        return items.get(index);
+    };
+    let value = positional.get(index);
+    if value.is_some_and(|value| !value.is_null()) {
+        return value;
+    }
+    folded.get(&(index + 1).to_string()).or(value)
 }
 
 pub(crate) fn text(value: &Value, path: &[usize]) -> Option<String> {

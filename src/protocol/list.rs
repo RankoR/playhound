@@ -2,8 +2,11 @@ use crate::{AppOverview, Error, Result, parser, protocol::common::card_overview}
 
 pub(crate) fn parse_list(input: &str) -> Result<Vec<AppOverview>> {
     let data = parser::parse_rpc_response(input, "vyAe2")?;
-    // An empty chart carries an explicit null in place of its section list.
-    if parser::at(&data, &[0, 1]).is_some_and(serde_json::Value::is_null) {
+    // An empty chart is a filled message without a section list.
+    let filled = parser::at(&data, &[0])
+        .and_then(serde_json::Value::as_array)
+        .is_some_and(|chart| !chart.is_empty());
+    if filled && parser::at(&data, &[0, 1]).is_none_or(serde_json::Value::is_null) {
         return Ok(Vec::new());
     }
     let items = parser::at(&data, &[0, 1, 0, 28, 0])

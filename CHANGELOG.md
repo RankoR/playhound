@@ -19,6 +19,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   `offers_in_app_purchases` is `Some(false)` when a listing declares none.
 - Searches, collections, reviews, and suggestions without results return empty
   values instead of `UnexpectedResponse`.
+- Fields that Google folds into the trailing object of a sparse record are read.
+  Most less popular applications use that form, and previously lost `updated`,
+  `version`, `android_version`, `recent_changes`, and other late fields.
 
 ## [0.2.0] - 2026-12-25
 

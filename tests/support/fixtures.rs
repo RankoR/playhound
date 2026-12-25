@@ -21,6 +21,22 @@ pub(crate) fn set_path(root: &mut Value, path: &[usize], value: Value) {
     }
 }
 
+/// Folds every field after the first `keep` into one trailing object, the way
+/// the storefront writes sparse messages.
+pub(crate) fn fold_tail(message: &Value, keep: usize) -> Value {
+    let items = message.as_array().expect("message array");
+    let mut folded = items[..keep].to_vec();
+    let tail = items
+        .iter()
+        .enumerate()
+        .skip(keep)
+        .filter(|(_, value)| !value.is_null())
+        .map(|(index, value)| ((index + 1).to_string(), value.clone()))
+        .collect();
+    folded.push(Value::Object(tail));
+    Value::Array(folded)
+}
+
 pub(crate) fn app_root() -> Value {
     let mut root = json!([]);
     set_path(&mut root, &[0, 0], json!("Example App"));
@@ -191,13 +207,16 @@ pub(crate) fn current_search_hero_html(
 
     let mut hero = json!([]);
     set_path(&mut hero, &[16, 2], details);
+    // The ID is a folded field; the details link is only the second choice.
+    let mut linked_id = hero_id;
     if include_id_map {
         set_path(&mut hero, &[16, 3], json!({ "12": [[hero_id, 7]] }));
+        linked_id = "com.example.link";
     }
     set_path(
         &mut hero,
         &[17, 0, 0, 4, 2],
-        json!(format!("/store/apps/details?id={hero_id}")),
+        json!(format!("/store/apps/details?id={linked_id}")),
     );
 
     let card = current_search_card(card_id, "Current Search App", "Cards &amp; more<br>Line");

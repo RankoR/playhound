@@ -241,3 +241,32 @@ fn prefers_localized_description_and_decodes_html_text_fields() {
     assert_eq!(app.overview.summary.as_deref(), Some("Fast & reliable"));
     assert_eq!(app.recent_changes.as_deref(), Some("What's new\r\nFixes"));
 }
+
+#[test]
+fn reads_every_field_when_the_record_tail_is_folded() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, fold_tail};
+
+    let app_id = AppId::new("com.example.app").unwrap();
+    let positional = parse_app(&app_html_from_root(app_root()), app_id.clone()).unwrap();
+    assert!(positional.updated.is_some());
+    assert!(positional.version.is_some());
+    for keep in [1, 60, 100, 141] {
+        let folded = fold_tail(&app_root(), keep);
+        let parsed = parse_app(&app_html_from_root(folded), app_id.clone()).unwrap();
+        assert_eq!(parsed, positional, "first {keep} fields are positional");
+    }
+}
+
+#[test]
+fn folded_record_without_in_app_purchases_reports_false() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, fold_tail, set_path};
+
+    let mut root = app_root();
+    set_path(&mut root, &[19], serde_json::Value::Null);
+    let app = parse_app(
+        &app_html_from_root(fold_tail(&root, 1)),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert_eq!(app.offers_in_app_purchases, Some(false));
+}

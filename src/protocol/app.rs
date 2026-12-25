@@ -94,10 +94,10 @@ fn available(root: &serde_json::Value) -> Option<bool> {
 }
 
 fn offers_in_app_purchases(root: &serde_json::Value) -> Option<bool> {
-    let slot = parser::at(root, &[19])?;
-    if slot.is_null() {
+    // An omitted field and an explicit null are the same thing on the wire.
+    let Some(slot) = parser::at(root, &[19]).filter(|slot| !slot.is_null()) else {
         return Some(false);
-    }
+    };
     parser::boolean(slot, &[0])
         .or_else(|| parser::text(slot, &[0]).map(|text| !text.trim().is_empty()))
         .or_else(|| slot.as_array().map(|items| !items.is_empty()))
