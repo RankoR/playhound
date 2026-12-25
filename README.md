@@ -57,6 +57,7 @@ all applicable terms and laws.
 | Promotions | `Client::promotion` | `playhound promotion` | `Vec<AppOverview>` |
 | Events and offers | `Client::events` | `playhound events` | `Vec<AppEvent>` |
 | Editorial stories | `Client::stories` | `playhound stories` | `Vec<EditorialStory>` |
+| Rating and screenshots by device | `Client::device_details` | `playhound devices` | `Vec<DeviceDetails>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | One review | `Client::review` | `playhound review` | `Review` |
 | Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
@@ -522,6 +523,37 @@ for story in client.stories("com.example.app").await? {
 The list depends on the country, and it is empty for most applications and for
 an application ID that does not exist. Google changes the order of the stories
 from call to call. PlayHound does not read the text of a story.
+
+### Device details
+
+A listing shows other ratings and screenshots on a watch than on a phone.
+`Client::device_details` reads them for all device types with one request:
+
+```rust
+use playhound::Client;
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+for details in client.device_details("com.example.app").await? {
+    println!("{:?}: {:?}", details.device, details.score);
+}
+# Ok(())
+# }
+```
+
+Each entry has the rating by users of the device type, the screenshots, and the
+integrations that Google Play points out, such as Android Auto, Health Connect,
+or widgets. Google leaves some integrations out of a part of its answers.
+
+There is an entry for every `DeviceType`, also for those that the application
+does not run on: `AppDetails::wear_os` and `AppDetails::pc_version` tell whether
+there is a version for watches or computers. If Google rejects the part of the
+request for one device type, the whole call fails.
+
+The rating is `None` for a device type without ratings. Google sends the numbers
+of phones, televisions, or cars instead, and PlayHound leaves them out. It cannot
+do that for screenshots: without screenshots made for a device type, Google sends
+those of a similar type and does not mark them.
 
 ### Reviews
 
@@ -1381,6 +1413,15 @@ playhound stories --json <APP_ID>
 ```
 
 JSON output is an array of `EditorialStory` objects.
+
+### Device details
+
+```console
+playhound devices <APP_ID>
+playhound devices --json <APP_ID>
+```
+
+JSON output is an array of `DeviceDetails` objects, one for each device type.
 
 ### Reviews
 

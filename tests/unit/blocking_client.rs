@@ -5,11 +5,11 @@ use crate::{
     Promotion,
     blocking::transport::BlockingTransport,
     test_support::fixtures::{
-        app_rpc, categories_rpc, developer_apps_rpc, developer_record, developer_rpc, event,
-        event_list_rpc, events_rpc, home_row, home_rpc, list_rpc, promotion_page_rpc,
-        promotion_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc, search_rpc,
-        similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, stories_rpc, story,
-        suggestions_rpc,
+        app_root, app_rpc, apps_rpc, categories_rpc, developer_apps_rpc, developer_record,
+        developer_rpc, event, event_list_rpc, events_rpc, home_row, home_rpc, list_rpc,
+        promotion_page_rpc, promotion_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc,
+        search_rpc, similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, stories_rpc,
+        story, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -201,6 +201,15 @@ fn blocking_stories_reads_the_list() {
     let client = Client::with_test_transport(transport);
     let stories = client.stories("com.example.app").unwrap();
     assert_eq!(stories[0].id, "mc_example");
+}
+
+#[test]
+fn blocking_device_details_has_an_entry_for_each_type() {
+    let answers = (0..8).map(|position| (position, Ok(app_root())));
+    let transport = FakeBlockingTransport::new([apps_rpc(answers)]);
+    let client = Client::with_test_transport(transport.clone());
+    assert_eq!(client.device_details("com.example.app").unwrap().len(), 8);
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
 }
 
 #[test]

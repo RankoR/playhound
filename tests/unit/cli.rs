@@ -44,6 +44,7 @@ fn parses_all_cli_subcommands_without_network() {
         ],
         vec!["playhound", "events", "com.example.app"],
         vec!["playhound", "stories", "com.example.app"],
+        vec!["playhound", "devices", "com.example.app"],
         vec!["playhound", "promotion", "tv-games", "--limit", "5"],
         vec![
             "playhound",

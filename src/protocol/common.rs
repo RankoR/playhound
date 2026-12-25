@@ -172,7 +172,7 @@ pub(crate) fn drop_appended_header(app: &mut AppOverview) {
     }
 }
 
-fn image_urls(root: &Value, path: &[usize]) -> Vec<Url> {
+pub(super) fn image_urls(root: &Value, path: &[usize]) -> Vec<Url> {
     parser::items(root, path)
         .iter()
         .filter_map(|image| parser::url(image, &[3, 2]))

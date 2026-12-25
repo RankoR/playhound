@@ -45,7 +45,7 @@ pub(crate) fn apps_request(app_ids: &[AppId], locale: &Locale) -> HttpRequest {
 /// Options of a details call. Without the one at index 22, Google Play rejects the whole call for
 /// field 145, the recent changes. Without the one at index 7, it leaves out field 75, the
 /// permissions, and reports no error.
-fn app_options() -> Value {
+pub(super) fn app_options() -> Value {
     let mut options = vec![Value::Null; 23];
     options[7] = json!([null, 2]);
     options[22] = json!([1]);

@@ -143,7 +143,7 @@ fn offers_in_app_purchases(root: &serde_json::Value) -> Option<bool> {
         .or_else(|| slot.as_array().map(|items| !items.is_empty()))
 }
 
-fn histogram(root: &serde_json::Value) -> Option<RatingHistogram> {
+pub(super) fn histogram(root: &serde_json::Value) -> Option<RatingHistogram> {
     let value = parser::at(root, &[51, 1])?;
     Some(RatingHistogram {
         one_star: parser::unsigned(value, &[1, 1])?,

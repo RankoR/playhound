@@ -122,6 +122,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   `Error::RateLimited`, and the exit status of the command line is 4. It was
   `Error::HttpStatus` with status 302 and exit status 5, and the retry policy did
   not apply.
+- Add `Client::device_details` and `playhound devices`, which read the rating,
+  the screenshots, and integrations such as Android Auto or Health Connect for
+  each type of device.
 
 ## [0.2.0] - 2026-12-25
 
