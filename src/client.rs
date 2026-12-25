@@ -3,13 +3,13 @@ use std::{num::NonZeroU32, sync::Arc, time::Duration};
 use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
 
 use crate::{
-    AppDetails, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer, DeveloperAppsQuery,
-    DeveloperRequest, Error, HomeQuery, HomeRow, ListQuery, Locale, Page, PromotionQuery, Proxy,
-    Result, RetryPolicy, Review, ReviewQuery, ReviewVersion, SearchQuery, SimilarQuery,
-    SitemapEntry, SitemapFile, SuggestionQuery,
+    AppDetails, AppEvent, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer,
+    DeveloperAppsQuery, DeveloperRequest, Error, HomeQuery, HomeRow, ListQuery, Locale, Page,
+    PromotionQuery, Proxy, Result, RetryPolicy, Review, ReviewQuery, ReviewVersion, SearchQuery,
+    SimilarQuery, SitemapEntry, SitemapFile, SuggestionQuery,
     config::ClientConfig,
     operation::{
-        AppsOperation, ClusterOperation, ClusterSource, HomeOperation, Operation,
+        AppsOperation, ClusterOperation, ClusterSource, EventsOperation, HomeOperation, Operation,
         PromotionOperation, ReviewHistoryOperation, SearchOperation, SitemapIndexOperation,
     },
     protocol,
@@ -502,6 +502,28 @@ impl Client {
             .clone()
             .unwrap_or_else(|| self.config.locale.clone());
         self.run(PromotionOperation::new(request, locale)).await
+    }
+
+    /// Fetches the events, offers, and major updates that the page of an
+    /// application announces, in the order of Google Play.
+    ///
+    /// The list and the details take one request each. Google Play sometimes
+    /// answers with an empty list by mistake, so an empty list is requested once
+    /// more. It stays empty when the application announces nothing in the
+    /// requested country or does not exist.
+    ///
+    /// An event that cannot be read is left out with a warning, unless none can
+    /// be read.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for invalid input, transport failure, a rejected call, or
+    /// an unrecognized upstream response.
+    pub async fn events(&self, request: impl Into<AppRequest>) -> Result<Vec<AppEvent>> {
+        let request = request.into();
+        let app_id = validate_app_id(&request.app_id)?;
+        let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
+        self.run(EventsOperation::new(app_id, locale)).await
     }
 
     async fn run<O: Operation>(&self, mut operation: O) -> Result<O::Output> {

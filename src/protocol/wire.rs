@@ -355,7 +355,7 @@ pub(super) fn rpc_request(
 }
 
 /// Sends several calls of one RPC in one request, each tagged with its position.
-fn rpc_batch_request(rpc_id: &str, calls: &[Value], locale: &Locale) -> HttpRequest {
+pub(super) fn rpc_batch_request(rpc_id: &str, calls: &[Value], locale: &Locale) -> HttpRequest {
     let calls = calls
         .iter()
         .enumerate()

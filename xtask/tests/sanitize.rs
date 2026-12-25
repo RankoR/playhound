@@ -47,6 +47,28 @@ fn replaces_both_texts_of_a_translated_description() {
 }
 
 #[test]
+fn replaces_the_identity_of_an_event() {
+    let input = serde_json::json!({
+        "id": "4000000000000000001",
+        "url": "https://play.google.com/store/apps/eventdetails/4000000000000000001",
+        "kind": "offer",
+        "title": "Real App sale",
+        "description": "Save in Real App"
+    });
+    let output = sanitize(FixtureKind::App, input).unwrap();
+    assert_eq!(
+        output,
+        serde_json::json!({
+            "id": "example-id",
+            "url": "https://example.invalid/resource",
+            "kind": "offer",
+            "title": "Example App",
+            "description": "Example application description."
+        })
+    );
+}
+
+#[test]
 fn replaces_bare_suggestions() {
     let output = sanitize(
         FixtureKind::Suggestions,

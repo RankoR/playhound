@@ -5,6 +5,7 @@ mod common;
 mod compatibility;
 mod data_safety;
 mod developer;
+mod events;
 mod home;
 mod list;
 mod permissions;
@@ -21,6 +22,7 @@ pub(crate) use app::{parse_app_html, parse_apps};
 pub(crate) use categories::parse_categories;
 pub(crate) use clusters::{parse_cluster_page, parse_developer_apps, parse_similar};
 pub(crate) use developer::parse_developer;
+pub(crate) use events::{event_list_request, events_request, parse_event_list, parse_events};
 pub(crate) use home::{home_rpc_id, parse_home};
 pub(crate) use list::parse_list;
 pub(crate) use promotion::{

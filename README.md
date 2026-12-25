@@ -10,8 +10,8 @@ provides:
 - an async-first Rust library;
 - an optional native blocking client;
 - a command-line interface;
-- application details, search, collections, similar applications, developers,
-  promotions, reviews, and suggestions;
+- application details, events, search, collections, similar applications,
+  developers, promotions, reviews, and suggestions;
 - HTTP, HTTPS, SOCKS5, and SOCKS5h proxy support;
 - localized requests, throttling, bounded retries, and response-size limits;
 - Serde-compatible public models and structured errors.
@@ -55,6 +55,7 @@ all applicable terms and laws.
 | Applications of a developer | `Client::developer_apps` | `playhound developer-apps` | `Vec<AppOverview>` |
 | Developer profile | `Client::developer` | `playhound developer` | `Option<Developer>` |
 | Promotions | `Client::promotion` | `playhound promotion` | `Vec<AppOverview>` |
+| Events and offers | `Client::events` | `playhound events` | `Vec<AppEvent>` |
 | Reviews | `Client::reviews` | `playhound reviews` | `Page<Review>` |
 | One review | `Client::review` | `playhound review` | `Review` |
 | Versions of a review | `Client::review_history` | `playhound review-history` | `Vec<ReviewVersion>` |
@@ -473,6 +474,32 @@ let promotion: playhound::Promotion = "promotion_example".parse()?;
 ```
 
 Promotions of books and films are always empty.
+
+### Events and offers
+
+Developers announce events, offers, and major updates on the page of an
+application. `Client::events` reads them with one request for the list and one
+for all details:
+
+```rust
+use playhound::{AppEventKind, Client};
+
+# async fn example() -> playhound::Result<()> {
+let client = Client::new()?;
+for event in client.events("com.example.app").await? {
+    if event.kind == Some(AppEventKind::Offer) {
+        println!("{} until {:?}", event.title, event.end);
+    }
+}
+# Ok(())
+# }
+```
+
+The list depends on the country. It is empty both when an application announces
+nothing and when the application ID does not exist. Google sometimes answers
+with an empty list by mistake, so PlayHound asks once more before it reports an
+empty list. An event without readable details is left out; the call fails when
+that leaves none. Pass an `AppRequest` to override the locale.
 
 ### Reviews
 
@@ -1030,6 +1057,13 @@ let for_ads = app.data_safety.is_some_and(|safety| {
 of the developer page, plus an optional website, plain-text description, icon,
 and header image.
 
+### `AppEvent`
+
+An event has its ID, page URL, title, and optional description, start, end, and
+image. `kind` is `Event`, `Offer`, or `MajorUpdate`, and `None` for a kind that
+this version does not know; `kind_text` is the localized name of the kind.
+Google gives no price or code for an offer, only the text.
+
 ### `Money`
 
 Prices use integer micros to avoid floating-point loss:
@@ -1295,6 +1329,15 @@ playhound promotion --limit 100 --json early-access-games
 `<PROMOTION>` is a CLI value from the [table of promotions](#promotions) or an
 identifier of Google Play, which starts with `promotion_`. The default limit is
 50. JSON output is an array of `AppOverview` objects.
+
+### Events and offers
+
+```console
+playhound events <APP_ID>
+playhound events --json <APP_ID>
+```
+
+JSON output is an array of `AppEvent` objects.
 
 ### Reviews
 

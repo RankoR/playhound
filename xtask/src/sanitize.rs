@@ -66,6 +66,7 @@ fn sanitize_string(kind: FixtureKind, key: Option<&str>, text: &mut String) {
     let replacement = match key {
         Some("app_id") => Some("com.example.app"),
         Some("id") if kind == FixtureKind::Reviews => Some("example-review-id"),
+        Some("id") => Some("example-id"),
         Some("title") if kind == FixtureKind::Reviews => Some("Example Review"),
         Some("title") => Some("Example App"),
         Some("developer" | "name" | "author_name") => Some("Example Developer"),
