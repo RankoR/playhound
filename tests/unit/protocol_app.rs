@@ -14,8 +14,32 @@ fn parses_complete_sanitized_app_fixture() {
     );
     assert_eq!(app.overview.price.as_ref().unwrap().micros, 1_990_000);
     assert_eq!(app.android_version.as_deref(), Some("7.0"));
+    assert_eq!(
+        app.overview.developer_id.as_deref(),
+        Some("1000000000000000001")
+    );
+    assert_eq!(
+        app.developer_url.as_ref().map(url::Url::as_str),
+        Some("https://play.google.com/store/apps/developer?id=Example+Developer")
+    );
     assert_eq!(app.histogram.as_ref().unwrap().five_star, 5);
     assert_eq!(app.screenshot_urls[0].host_str(), Some("example.invalid"));
+}
+
+#[test]
+fn a_blank_developer_link_is_not_a_developer_page() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
+
+    for link in ["", "  "] {
+        let mut root = app_root();
+        set_path(&mut root, &[68, 1, 4, 2], serde_json::json!(link));
+        let app = parse_app(
+            &app_html_from_root(root),
+            AppId::new("com.example.app").unwrap(),
+        )
+        .unwrap();
+        assert_eq!(app.developer_url, None);
+    }
 }
 
 #[test]

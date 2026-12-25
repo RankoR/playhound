@@ -603,8 +603,8 @@ Search and collection results contain:
 - validated `app_id`;
 - localized `title`;
 - canonical `store_url`;
-- optional icon, developer, and developer ID (`developer_id` is `None` for
-  collection and search results because Google omits it from cards;
+- optional icon, developer, and numeric developer ID (`developer_id` is `None`
+  for collection and search results because Google omits it from cards;
   `AppDetails` has it);
 - optional numeric and localized score;
 - optional exact `Money`;
@@ -629,7 +629,7 @@ metadata:
 - rating/review counts and star histogram;
 - availability, including pre-registration, and in-app-purchase declaration;
 - required Android version;
-- developer email, website, address, and privacy policy;
+- developer page, email, website, address, and privacy policy;
 - genre and genre ID;
 - header image, screenshots, and video;
 - content rating;

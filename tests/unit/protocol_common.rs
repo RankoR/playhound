@@ -26,31 +26,26 @@ fn query_param_extracts_and_decodes_absolute_and_relative_urls() {
 }
 
 #[test]
-fn developer_id_handles_urls_plain_values_and_empty_inputs() {
-    assert_eq!(
-        developer_id(Some(
-            "https://play.google.com/store/apps/dev?id=EXAMPLE_DEV".into()
-        ))
-        .as_deref(),
-        Some("EXAMPLE_DEV")
+fn developer_id_is_the_numeric_one_and_never_the_name_from_the_link() {
+    let link = serde_json::json!([
+        null,
+        null,
+        null,
+        null,
+        [null, null, "/store/apps/developer?id=Example+Studio"]
+    ]);
+    let mut record = serde_json::json!([]);
+    crate::test_support::fixtures::set_path(
+        &mut record,
+        &[68],
+        serde_json::json!(["Example Studio", link, "1234567890123456789"]),
     );
     assert_eq!(
-        developer_id(Some(
-            "/store/apps/developer?id=Example+Studio%20Inc.&hl=en".into()
-        ))
-        .as_deref(),
-        Some("Example Studio Inc.")
+        developer_id(&record).as_deref(),
+        Some("1234567890123456789")
     );
-    assert_eq!(
-        developer_id(Some("/store/apps/developer?hl=en".into())),
-        None
-    );
-    assert_eq!(
-        developer_id(Some("EXAMPLE_DEV".into())).as_deref(),
-        Some("EXAMPLE_DEV")
-    );
-    assert_eq!(developer_id(Some("   ".into())), None);
-    assert_eq!(developer_id(None), None);
+    crate::test_support::fixtures::set_path(&mut record, &[68, 2], serde_json::Value::Null);
+    assert_eq!(developer_id(&record), None);
 }
 
 #[test]

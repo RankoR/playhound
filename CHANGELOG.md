@@ -11,6 +11,11 @@ All notable changes are documented here. This project follows Semantic Versionin
 - **Breaking:** `developer_id` is `None` for collection and search results,
   whose cards carry no developer identifier (previously held the developer name);
   URL-extracted `developer_id` values are now URL-decoded.
+- **Breaking:** `developer_id` is the numeric identifier that every developer
+  has. It held the developer name for the many developers without a branded
+  page. It is `None` for collection and search results, whose cards carry no
+  identifier. The new `AppDetails::developer_url` holds the link to the
+  developer page.
 - **Breaking:** `summary`, `description`, and `recent_changes` are plain text
   with decoded HTML entities rather than raw HTML or entity-encoded strings;
   `description_html` prefers the localized description.

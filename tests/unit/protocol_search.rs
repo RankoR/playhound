@@ -109,7 +109,10 @@ fn parses_hero_section_before_cards_and_extracts_real_continuation_token() {
     } = parse_search_html(&html).unwrap();
     assert_eq!(items.len(), 2);
     assert_eq!(items[0].app_id.as_str(), "com.example.hero");
-    assert_eq!(items[0].developer_id.as_deref(), Some("HERO_DEV"));
+    assert_eq!(
+        items[0].developer_id.as_deref(),
+        Some("1000000000000000002")
+    );
     assert_eq!(items[0].price.as_ref().unwrap().micros, 4_990_000);
     assert_eq!(items[0].score_text.as_deref(), Some("4.7"));
     assert_eq!(items[0].summary.as_deref(), Some("Fast & simple"));
@@ -152,7 +155,10 @@ fn hero_falls_back_to_details_url_and_deduplicates_cards() {
     assert_eq!(items.len(), 1);
     assert_eq!(items[0].app_id.as_str(), "com.example.hero");
     assert_eq!(items[0].title, "Example Hero App");
-    assert_eq!(items[0].developer_id.as_deref(), Some("HERO_DEV"));
+    assert_eq!(
+        items[0].developer_id.as_deref(),
+        Some("1000000000000000002")
+    );
     assert_eq!(items[0].price.as_ref().unwrap().micros, 4_990_000);
     assert_eq!(items[0].summary.as_deref(), Some("Fast & simple"));
     assert!(token.is_none());

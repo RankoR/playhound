@@ -1,7 +1,7 @@
 use crate::{
     AppDetails, AppId, AppOverview, Availability, DescriptionTranslation, Error, Money,
     RatingHistogram, Result, parser,
-    protocol::common::{description_html, developer_id, money, store_url},
+    protocol::common::{description_html, developer_id, money, store_url, storefront_url},
 };
 
 pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
@@ -38,7 +38,7 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         title,
         icon_url: parser::url(root, &[95, 0, 3, 2]),
         developer: parser::text(root, &[68, 0]),
-        developer_id: developer_id(parser::text(root, &[68, 1, 4, 2])),
+        developer_id: developer_id(root),
         score: parser::float(root, &[51, 0, 1]),
         score_text: parser::text(root, &[51, 0, 0]),
         price,
@@ -70,6 +70,8 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         availability,
         offers_in_app_purchases: offers_in_app_purchases(root),
         android_version: parser::nonempty_text(root, &[140, 1, 1, 0, 0, 1]),
+        developer_url: parser::nonempty_text(root, &[68, 1, 4, 2])
+            .and_then(|link| storefront_url(&link)),
         developer_email: parser::text(root, &[69, 1, 0]),
         developer_website: parser::url(root, &[69, 0, 5, 2]),
         developer_address: parser::nonempty_text(root, &[69, 2, 0])

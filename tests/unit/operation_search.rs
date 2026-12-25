@@ -136,7 +136,7 @@ fn falls_back_to_the_search_page_when_the_call_is_refused_or_changed() {
             ids(&apps),
             ["com.example.hero", "com.example.card", "com.example.next"]
         );
-        assert_eq!(apps[0].developer_id.as_deref(), Some("HERO_DEV"));
+        assert_eq!(apps[0].developer_id.as_deref(), Some("1000000000000000002"));
         assert_eq!(requests[1].path, "/store/search");
     }
 }
