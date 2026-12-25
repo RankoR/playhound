@@ -561,6 +561,45 @@ pub(crate) fn rpc(id: &str, inner: Value) -> String {
     serde_json::to_string(&json!([["wrb.fr", id, body, null]])).expect("fixture envelope")
 }
 
+/// A `robots.txt` that names one sitemap index for each given name.
+pub(crate) fn robots_txt(indexes: &[&str]) -> String {
+    let mut text = String::from("User-agent: *\nDisallow: /_\nAllow: /store/\n\n");
+    for name in indexes {
+        text.push_str("Sitemap: https://play.google.com/sitemaps/");
+        text.push_str(name);
+        text.push('\n');
+    }
+    text
+}
+
+/// A sitemap index that lists the given addresses.
+pub(crate) fn sitemap_index_xml(urls: &[&str]) -> String {
+    let items = urls
+        .iter()
+        .map(|url| format!("<sitemap><loc>{url}</loc></sitemap>"))
+        .collect::<Vec<_>>()
+        .concat();
+    format!(
+        "<?xml version='1.0' encoding='UTF-8'?><sitemapindex xmlns='http://www.sitemaps.org/schemas/sitemap/0.9'>{items}</sitemapindex>"
+    )
+}
+
+/// A sitemap file that lists the given pages, each with language links.
+pub(crate) fn sitemap_xml(urls: &[&str]) -> String {
+    let items = urls
+        .iter()
+        .map(|url| {
+            format!(
+                "<url><loc>{url}</loc><xhtml:link rel='alternate' hreflang='en-us' href='{url}'/><xhtml:link rel='alternate' hreflang='de-de' href='{url}'/></url>"
+            )
+        })
+        .collect::<Vec<_>>()
+        .concat();
+    format!(
+        "<?xml version='1.0' encoding='UTF-8'?><urlset xmlns='http://www.sitemaps.org/schemas/sitemap/0.9' xmlns:xhtml='http://www.w3.org/1999/xhtml'>{items}</urlset>"
+    )
+}
+
 /// Decodes the calls of a batchexecute request into `(rpc id, arguments)`.
 pub(crate) fn rpc_calls(request: &crate::transport::HttpRequest) -> Vec<(String, Value)> {
     let form = request.form.as_ref().expect("RPC form");

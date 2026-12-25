@@ -10,6 +10,7 @@ mod review_history;
 mod reviews;
 mod search;
 mod signing;
+mod sitemaps;
 mod suggestions;
 mod wire;
 
@@ -20,10 +21,11 @@ pub(crate) use list::parse_list;
 pub(crate) use review_history::{parse_review, parse_review_history};
 pub(crate) use reviews::parse_reviews;
 pub(crate) use search::{parse_search, parse_search_html, parse_search_page};
+pub(crate) use sitemaps::{parse_robots, parse_sitemap, parse_sitemap_index};
 pub(crate) use suggestions::parse_suggestions;
 pub(crate) use wire::{
     app_html_request, apps_request, cluster_page_request, developer_apps_request,
     developer_request, list_request, review_history_request, review_request, search_html_request,
-    search_page_request, search_request, similar_request, single_review_request,
+    search_page_request, search_request, similar_request, single_review_request, sitemap_request,
     suggestion_request,
 };

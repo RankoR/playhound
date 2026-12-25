@@ -4,7 +4,8 @@ use clap::{Args, Parser, Subcommand};
 use playhound::{
     AgeRange, AppCluster, AppsRequest, Availability, Category, Client, Collection,
     DeveloperAppsQuery, DeviceType, Error, ErrorKind, ListQuery, Locale, PriceFilter, Proxy,
-    RetryPolicy, ReviewQuery, ReviewSentiment, ReviewSort, SearchQuery, SimilarQuery,
+    RetryPolicy, ReviewQuery, ReviewSentiment, ReviewSort, SearchQuery, SimilarQuery, SitemapEntry,
+    SitemapFile,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -134,6 +135,13 @@ enum Command {
     ReviewHistory { app_id: String, review_id: String },
     /// Fetch search suggestions.
     Suggest { query: String },
+    /// List the sitemap files of the whole catalogue.
+    SitemapIndex,
+    /// List the store pages of one sitemap file.
+    Sitemap {
+        /// Address of the file, as printed by `sitemap-index`.
+        file: SitemapFile,
+    },
     /// Exercise every supported operation and report a summary.
     CheckAll {
         #[arg(long)]
@@ -351,6 +359,16 @@ async fn execute(client: &Client, command: &Command, json_output: bool) -> playh
             &client.suggestions(query.as_str()).await?,
             json_output,
             suggestions_human,
+        ),
+        Command::SitemapIndex => output_slice(
+            &client.sitemap_index().await?,
+            json_output,
+            sitemap_files_human,
+        ),
+        Command::Sitemap { file } => output_slice(
+            &client.sitemap(file).await?,
+            json_output,
+            sitemap_entries_human,
         ),
         Command::CheckAll {
             app_id,
@@ -606,6 +624,21 @@ fn versions_human(versions: &[playhound::ReviewVersion]) {
 fn suggestions_human(values: &[String]) {
     for value in values {
         println!("{value}");
+    }
+}
+
+fn sitemap_files_human(files: &[SitemapFile]) {
+    for file in files {
+        println!("{file}");
+    }
+}
+
+fn sitemap_entries_human(entries: &[SitemapEntry]) {
+    for entry in entries {
+        match &entry.app_id {
+            Some(app_id) => println!("{:?}: {app_id}", entry.kind),
+            None => println!("{:?}: {}", entry.kind, entry.url),
+        }
     }
 }
 

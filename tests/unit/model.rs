@@ -120,3 +120,32 @@ fn review_enums_have_readable_json_forms() {
     assert_eq!(json[2]["answer"], serde_json::Value::Null);
     assert_eq!(serde_json::to_value(DeviceType::Tv).unwrap(), "tv");
 }
+
+#[test]
+fn sitemap_files_stay_in_the_sitemap_directory() {
+    let url = "https://play.google.com/sitemaps/example-00001-of-00002.xml.gz";
+    let file = SitemapFile::new(url).unwrap();
+    assert_eq!(file.as_str(), url);
+    assert_eq!(file.to_string(), url);
+    assert_eq!(file.path(), "/sitemaps/example-00001-of-00002.xml.gz");
+    let encoded = serde_json::to_string(&file).unwrap();
+    assert_eq!(serde_json::from_str::<SitemapFile>(&encoded).unwrap(), file);
+
+    for invalid in [
+        "",
+        "example.xml.gz",
+        "http://play.google.com/sitemaps/example.xml.gz",
+        "https://example.invalid/sitemaps/example.xml.gz",
+        "https://play.google.com.example.invalid/sitemaps/example.xml.gz",
+        "https://play.google.com@example.invalid/sitemaps/example.xml.gz",
+        "https://play.google.com/store/example.xml.gz",
+        "https://play.google.com/sitemaps/../store/example.xml.gz",
+        "https://play.google.com/sitemaps/%2e%2e/example.xml.gz",
+        "https://play.google.com/sitemaps/example.xml.gz?next=1",
+        "https://play.google.com/sitemaps/example.xml",
+        "https://play.google.com/sitemaps/.xml.gz",
+    ] {
+        assert!(SitemapFile::new(invalid).is_err(), "{invalid}");
+        assert!(serde_json::from_value::<SitemapFile>(invalid.into()).is_err());
+    }
+}

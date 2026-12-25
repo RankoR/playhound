@@ -833,6 +833,115 @@ impl From<Review> for ReviewVersion {
     }
 }
 
+/// One file of the sitemaps that Google Play publishes for crawlers.
+///
+/// The value is the address of the file. Only a file in the sitemap directory
+/// of Google Play is valid, so a changed index or a stored value cannot send
+/// the client anywhere else.
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize)]
+#[serde(transparent)]
+pub struct SitemapFile(String);
+
+impl SitemapFile {
+    /// Validates the address of a sitemap file, as `Client::sitemap_index` returns it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error unless the address is
+    /// `https://play.google.com/sitemaps/<name>.xml.gz`.
+    pub fn new(url: impl Into<String>) -> Result<Self> {
+        let url = url.into();
+        if sitemap_path(&url, ".xml.gz").is_none() {
+            return Err(Error::invalid(
+                "sitemap file",
+                "must be https://play.google.com/sitemaps/<name>.xml.gz",
+            ));
+        }
+        Ok(Self(url))
+    }
+
+    /// Returns the address of the file.
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    pub(crate) fn path(&self) -> &str {
+        &self.0[STORE_ORIGIN.len()..]
+    }
+}
+
+impl fmt::Display for SitemapFile {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl FromStr for SitemapFile {
+    type Err = Error;
+    fn from_str(value: &str) -> Result<Self> {
+        Self::new(value)
+    }
+}
+
+impl<'de> Deserialize<'de> for SitemapFile {
+    fn deserialize<D>(deserializer: D) -> std::result::Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        Self::new(String::deserialize(deserializer)?).map_err(de::Error::custom)
+    }
+}
+
+const STORE_ORIGIN: &str = "https://play.google.com";
+
+/// Returns the path of a file in the sitemap directory, or `None` for any other address.
+pub(crate) fn sitemap_path<'a>(url: &'a str, extension: &str) -> Option<&'a str> {
+    let path = url.strip_prefix(STORE_ORIGIN)?;
+    let name = path.strip_prefix("/sitemaps/")?.strip_suffix(extension)?;
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.');
+    (!name.is_empty() && name.chars().all(plain)).then_some(path)
+}
+
+/// Kind of a store page in a sitemap.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[non_exhaustive]
+pub enum SitemapKind {
+    /// An application.
+    Application,
+    /// A game in the store section for Windows computers.
+    PcGame,
+    /// A book.
+    Book,
+    /// An audiobook.
+    Audiobook,
+    /// A series of books or audiobooks.
+    Series,
+    /// A list of books, such as the volumes of a series.
+    BookList,
+    /// A person, such as the author of a book.
+    Author,
+    /// An editorial story about applications.
+    Editorial,
+    /// An event or offer of an application.
+    Event,
+    /// A page of a kind that this version does not know.
+    Other,
+}
+
+/// A store page listed in a sitemap file.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct SitemapEntry {
+    /// Address of the page.
+    pub url: Url,
+    /// Kind of the page, read from its address.
+    pub kind: SitemapKind,
+    /// Application ID, for the kinds `Application` and `PcGame`. `None` for
+    /// every other kind, and for an address without a valid ID.
+    pub app_id: Option<AppId>,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;
