@@ -597,6 +597,38 @@ pub(crate) fn categories_rpc() -> String {
     )
 }
 
+/// A row of a store page. Its cards are not wrapped, unlike those of charts.
+pub(crate) fn home_row(title: &str, app_ids: &[&str]) -> Value {
+    let cards = app_ids
+        .iter()
+        .map(|app_id| current_search_card(app_id, "Home App", "Example description"))
+        .collect();
+    let mut section = json!([]);
+    set_path(&mut section, &[21, 0], Value::Array(cards));
+    set_path(&mut section, &[21, 1, 0], json!(title));
+    set_path(
+        &mut section,
+        &[21, 1, 2, 4, 2],
+        json!("/store/apps/collection/cluster?gsr=EXAMPLE"),
+    );
+    section
+}
+
+/// The section of a store page that links the charts.
+pub(crate) fn home_chart_block() -> Value {
+    let mut section = json!([]);
+    set_path(&mut section, &[27, 3], json!("Top charts"));
+    section
+}
+
+/// One page of rows of a store page.
+pub(crate) fn home_rpc(rpc_id: &str, sections: Vec<Value>, token: Option<&str>) -> String {
+    rpc(
+        rpc_id,
+        json!([[null, sections, null, [null, token], false, ["TRACKING"]]]),
+    )
+}
+
 /// A `robots.txt` that names one sitemap index for each given name.
 pub(crate) fn robots_txt(indexes: &[&str]) -> String {
     let mut text = String::from("User-agent: *\nDisallow: /_\nAllow: /store/\n\n");

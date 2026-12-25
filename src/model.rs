@@ -957,6 +957,20 @@ pub struct CategoryInfo {
     pub parent: Option<Category>,
 }
 
+/// A row of applications on a store page.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
+pub struct HomeRow {
+    /// Localized title.
+    pub title: String,
+    /// Applications in store order, at most 50. Empty when Google sends the row
+    /// without any.
+    #[serde(default)]
+    pub apps: Vec<AppOverview>,
+    /// Store page with the full list. `None` when the row has no such page.
+    pub more_url: Option<Url>,
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/model.rs"]
 mod tests;

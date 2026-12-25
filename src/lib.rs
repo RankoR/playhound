@@ -24,12 +24,12 @@ pub use error::{Error, ErrorKind, Result};
 pub use model::{
     AgeRange, AnswerValue, AppCluster, AppDetails, AppId, AppOverview, Availability, Category,
     CategoryInfo, Collection, Country, DataCategory, DataPurpose, DataSafety, DataType,
-    DeclaredData, DescriptionTranslation, Developer, DeveloperReply, DeviceType, Language, Locale,
-    Money, Page, PageToken, PcVersion, PermissionGroup, PriceFilter, RatingHistogram, Review,
-    ReviewAnswer, ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate,
+    DeclaredData, DescriptionTranslation, Developer, DeveloperReply, DeviceType, HomeRow, Language,
+    Locale, Money, Page, PageToken, PcVersion, PermissionGroup, PriceFilter, RatingHistogram,
+    Review, ReviewAnswer, ReviewSentiment, ReviewSort, ReviewVersion, Sale, SigningCertificate,
     SitemapEntry, SitemapFile, SitemapKind, SystemRequirement, WearOsSupport,
 };
 pub use request::{
-    AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, ListQuery, ReviewQuery,
-    SearchQuery, SimilarQuery, SuggestionQuery,
+    AppRequest, AppsRequest, DeveloperAppsQuery, DeveloperRequest, HomeQuery, ListQuery,
+    ReviewQuery, SearchQuery, SimilarQuery, SuggestionQuery,
 };

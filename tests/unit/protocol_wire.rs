@@ -271,3 +271,57 @@ fn the_category_menu_is_requested_without_arguments() {
     assert!(wire.query.contains(&("hl".into(), "pt".into())));
     assert_eq!(rpc_calls(&wire), [("KT5WVe".to_owned(), json!([]))]);
 }
+
+#[test]
+fn home_calls_select_the_page_of_the_category_or_device() {
+    let locale = Locale::new("pt", "br").unwrap();
+    let wire = home_request(
+        &HomeQuery::new(crate::Category::Family).age(AgeRange::SixToEight),
+        None,
+        &locale,
+    );
+    assert!(wire.query.contains(&("gl".into(), "br".into())));
+    let page = json!([[8, [50, 50]], null, null, [1]]);
+    assert_eq!(
+        rpc_calls(&wire),
+        [(
+            "w3QCWb".to_owned(),
+            json!([[null, 2, "FAMILY", 3, page, null, 2], [1, 1]])
+        )]
+    );
+
+    for (device, number) in [
+        (DeviceType::Tv, 1),
+        (DeviceType::Watch, 2),
+        (DeviceType::Car, 3),
+        (DeviceType::Tablet, 4),
+        (DeviceType::Chromebook, 5),
+        (DeviceType::Xr, 8),
+    ] {
+        let query = HomeQuery::new(crate::Category::Game).device(device);
+        assert_eq!(
+            rpc_calls(&home_request(&query, None, &locale)),
+            [(
+                "di6f4".to_owned(),
+                json!([[null, page, null, number, "GAME"], [1, 1]])
+            )]
+        );
+    }
+
+    let query = HomeQuery::new(crate::Category::Game).device(DeviceType::Pc);
+    let token = PageToken::new("TOKEN").unwrap();
+    assert_eq!(
+        rpc_calls(&home_request(&query, Some(&token), &locale)),
+        [(
+            "di6f4".to_owned(),
+            json!([
+                [
+                    [null, null, null, null, null, []],
+                    [[8, [50, 50], null, "TOKEN"], null, null, [1]],
+                    9
+                ],
+                [1, 1]
+            ])
+        )]
+    );
+}
