@@ -1,5 +1,7 @@
 //! Black-box checks for the public API surface.
 
+use std::time::Duration;
+
 use playhound::{AppId, ErrorKind, Locale, Money, Proxy};
 
 #[test]
@@ -9,6 +11,23 @@ fn validates_public_value_types() {
     assert!(Locale::new("en", "usa").is_err());
     let units = Money::new(1_990_000, Some("USD".into()), None).as_major_units();
     assert!((units - 1.99).abs() < f64::EPSILON);
+}
+
+#[test]
+fn a_request_interval_has_limits() {
+    let builder = playhound::Client::builder();
+    assert!(
+        builder
+            .clone()
+            .request_interval(Duration::from_secs(10))
+            .build()
+            .is_ok()
+    );
+    for interval in [Duration::ZERO, Duration::MAX] {
+        let builder = builder.clone().request_interval(interval);
+        let error = builder.build().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Configuration);
+    }
 }
 
 #[test]

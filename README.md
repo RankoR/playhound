@@ -886,8 +886,9 @@ Default configuration:
 | Retries | Disabled |
 | TLS certificate verification | Enabled |
 
-Timeouts and the maximum response size must be nonzero. A retry policy's maximum
-delay must not be shorter than its base delay.
+Timeouts, the maximum response size, and a request interval must be nonzero, and
+the interval is at most a year. A retry policy's maximum delay must not be shorter
+than its base delay.
 
 `danger_accept_invalid_certs(true)` disables server-certificate validation.
 It is intentionally named as a dangerous operation and should be limited to
@@ -997,6 +998,10 @@ let client = playhound::Client::builder()
     .build()?;
 # Ok::<(), playhound::Error>(())
 ```
+
+For less than one request per second, set the time between two requests with
+`.request_interval(Duration::from_secs(10))`. Both methods change the same
+setting, and it also applies to retries and to the pages of one operation.
 
 Rate limiting is per client instance. Clones of a client share its configuration
 and limiter.
@@ -1622,7 +1627,7 @@ response-shape changes.
 
 - Cache data when practical.
 - Avoid unnecessary concurrency.
-- Configure `requests_per_second` for batch jobs.
+- Configure `requests_per_second` or `request_interval` for batch jobs.
 - Keep retries bounded.
 - Respect rate-limit responses.
 - Do not retry parsing or invalid-input failures blindly.
@@ -1646,6 +1651,15 @@ Tests never contact Google Play or any other network service.
 - Repository policy tests reject inline production tests and known real fixture
   identities.
 - Every test body lives in a separate file under `tests/`.
+
+A separate scheduled workflow, not a test, asks Google Play once a day. It looks
+for fields that moved, calls that Google refuses, and website pages that
+changed. It asks from one place and for a small sample, so a green run does not
+prove that every application, country, and language works. A confirmed break
+appears in an open
+[issue with the label `live-check`](https://github.com/RankoR/playhound/issues?q=is%3Aissue+label%3Alive-check);
+each run has the full report in its
+[summary](https://github.com/RankoR/playhound/actions/workflows/live-check.yml).
 
 Run the full suite:
 
