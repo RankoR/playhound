@@ -160,7 +160,7 @@ pub(crate) fn current_search_html_after_featured_section() -> String {
     current_search_html_in_section(None, 1)
 }
 
-pub(crate) fn current_search_card(app_id: &str, title: &str, summary: &str) -> Value {
+pub(crate) fn current_search_card(app_id: &str, title: &str, description: &str) -> Value {
     let mut card = json!([]);
     set_path(&mut card, &[0, 0], json!(app_id));
     set_path(&mut card, &[3], json!(title));
@@ -173,7 +173,7 @@ pub(crate) fn current_search_card(app_id: &str, title: &str, summary: &str) -> V
     set_path(&mut card, &[4, 1], json!(4.2));
     set_path(&mut card, &[8, 1, 0, 0], json!(0));
     set_path(&mut card, &[8, 1, 0, 1], json!("USD"));
-    set_path(&mut card, &[13, 1], json!(summary));
+    set_path(&mut card, &[13, 1], json!(description));
     set_path(&mut card, &[14], json!("Example Developer"));
     card
 }
@@ -203,6 +203,11 @@ pub(crate) fn current_search_hero_html(
     set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 0], json!(4_990_000));
     set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 1], json!("USD"));
     set_path(&mut details, &[57, 0, 0, 0, 0, 1, 0, 2], json!("$4.99"));
+    set_path(
+        &mut details,
+        &[72, 0, 1],
+        json!("Fast &amp; simple, in full"),
+    );
     set_path(&mut details, &[73, 0, 1], json!("Fast &amp; simple"));
 
     let mut hero = json!([]);
@@ -257,7 +262,7 @@ fn current_search_html_in_section(token: Option<&str>, section: usize) -> String
     let card = current_search_card(
         "com.example.current",
         "Current Search App",
-        "Current example summary",
+        "Current example description",
     );
     let mut ds4 = json!([]);
     if section > 0 {

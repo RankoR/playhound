@@ -7,7 +7,15 @@ fn parses_list_fixture() {
     assert_eq!(apps[0].app_id.as_str(), "com.example.listed");
     assert_eq!(apps[0].price.as_ref().unwrap().micros, 0);
     assert_eq!(apps[0].developer_id, None);
-    assert_eq!(apps[0].summary.as_deref(), Some("Listed & great\r\nApp"));
+    assert_eq!(apps[0].summary, None);
+    assert_eq!(
+        apps[0].description.as_deref(),
+        Some("Listed & great\r\nApp")
+    );
+    assert_eq!(
+        apps[0].description_html.as_deref(),
+        Some("Listed &amp; great<br><b>App</b>")
+    );
 }
 
 #[test]

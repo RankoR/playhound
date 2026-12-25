@@ -29,6 +29,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   before transmission.
 - Document that `NotFound` also covers applications blocked in the requested
   country, and which rating numbers depend on the country.
+- **Breaking:** `summary` is `None` on collection cards and regular search
+  cards. It held the full description there, because Google sends no short
+  summary with a card.
+- **Breaking:** `description` and `description_html` move from `AppDetails` to
+  `AppOverview`, so search and collection results carry them too, in the
+  language of the developer. The JSON form of `AppDetails` does not change.
 
 ## [0.2.0] - 2026-12-25
 

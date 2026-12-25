@@ -1,6 +1,6 @@
 use crate::{
     AppDetails, AppId, AppOverview, Error, Money, RatingHistogram, Result, parser,
-    protocol::common::{developer_id, money, store_url},
+    protocol::common::{description_html, developer_id, money, store_url},
 };
 
 pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
@@ -28,8 +28,7 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         &[57, 0, 0, 0, 0, 1, 0, 2],
     );
     let is_free = price.as_ref().map(Money::is_free);
-    let description_html =
-        parser::nonempty_text(root, &[12, 0, 0, 1]).or_else(|| parser::text(root, &[72, 0, 1]));
+    let description_html = description_html(root);
     let description = description_html.as_deref().map(parser::html_to_plain_text);
 
     let overview = AppOverview {
@@ -44,6 +43,8 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
         price,
         is_free,
         summary: parser::plain_text(root, &[73, 0, 1]),
+        description,
+        description_html,
     };
 
     let screenshot_urls = parser::at(root, &[78, 0])
@@ -55,8 +56,6 @@ pub(crate) fn parse_app(html: &str, requested_id: AppId) -> Result<AppDetails> {
 
     Ok(AppDetails {
         overview,
-        description,
-        description_html,
         installs_text: parser::text(root, &[13, 0]),
         min_installs: parser::unsigned(root, &[13, 1]),
         max_installs: parser::unsigned(root, &[13, 2]),

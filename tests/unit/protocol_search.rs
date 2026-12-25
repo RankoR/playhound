@@ -58,9 +58,25 @@ fn parses_hero_section_before_cards_and_extracts_real_continuation_token() {
     assert_eq!(items[0].price.as_ref().unwrap().micros, 4_990_000);
     assert_eq!(items[0].score_text.as_deref(), Some("4.7"));
     assert_eq!(items[0].summary.as_deref(), Some("Fast & simple"));
+    assert_eq!(
+        items[0].description.as_deref(),
+        Some("Fast & simple, in full")
+    );
+    assert_eq!(
+        items[0].description_html.as_deref(),
+        Some("Fast &amp; simple, in full")
+    );
     assert_eq!(items[1].app_id.as_str(), "com.example.card");
     assert_eq!(items[1].developer_id, None);
-    assert_eq!(items[1].summary.as_deref(), Some("Cards & more\r\nLine"));
+    assert_eq!(items[1].summary, None);
+    assert_eq!(
+        items[1].description.as_deref(),
+        Some("Cards & more\r\nLine")
+    );
+    assert_eq!(
+        items[1].description_html.as_deref(),
+        Some("Cards &amp; more<br>Line")
+    );
     assert_eq!(token.unwrap().expose(), "REAL_CONT_TOKEN");
 }
 

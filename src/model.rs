@@ -379,7 +379,17 @@ pub struct AppOverview {
     /// Whether the application is free, when determinable.
     pub is_free: Option<bool>,
     /// Localized short summary, when present.
+    ///
+    /// Google omits it from collection cards and regular search cards.
     pub summary: Option<String>,
+    /// Plain-text full description, when present.
+    ///
+    /// Application details hold Google's translation when the developer has no
+    /// text in the requested language. Collection and search results hold the
+    /// text of the developer, which may be in another language.
+    pub description: Option<String>,
+    /// Description markup returned by Google Play, when present.
+    pub description_html: Option<String>,
 }
 
 /// Complete application metadata.
@@ -389,10 +399,6 @@ pub struct AppDetails {
     #[serde(flatten)]
     /// Fields shared with search and collection results.
     pub overview: AppOverview,
-    /// Localized plain-text description.
-    pub description: Option<String>,
-    /// Localized description markup returned by Google Play.
-    pub description_html: Option<String>,
     /// Localized install-count text.
     pub installs_text: Option<String>,
     /// Lower bound of the install count.
