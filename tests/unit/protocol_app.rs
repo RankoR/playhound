@@ -8,7 +8,10 @@ fn parses_complete_sanitized_app_fixture() {
     )
     .unwrap();
     assert_eq!(app.overview.title, "Example App");
-    assert_eq!(app.description.as_deref(), Some("Line one\r\nLine two"));
+    assert_eq!(
+        app.overview.description.as_deref(),
+        Some("Line one\r\nLine two")
+    );
     assert_eq!(app.overview.price.as_ref().unwrap().micros, 1_990_000);
     assert_eq!(app.android_version.as_deref(), Some("7.0"));
     assert_eq!(app.histogram.as_ref().unwrap().five_star, 5);
@@ -231,11 +234,11 @@ fn prefers_localized_description_and_decodes_html_text_fields() {
     )
     .unwrap();
     assert_eq!(
-        app.description_html.as_deref(),
+        app.overview.description_html.as_deref(),
         Some("Translated &amp; <b>bold</b><br>It&#39;s live")
     );
     assert_eq!(
-        app.description.as_deref(),
+        app.overview.description.as_deref(),
         Some("Translated & bold\r\nIt's live")
     );
     assert_eq!(app.overview.summary.as_deref(), Some("Fast & reliable"));
@@ -269,4 +272,21 @@ fn folded_record_without_in_app_purchases_reports_false() {
     )
     .unwrap();
     assert_eq!(app.offers_in_app_purchases, Some(false));
+}
+
+#[test]
+fn details_serialize_as_one_flat_object_and_round_trip() {
+    let app = parse_app(
+        &crate::test_support::fixtures::app_html(),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    let json = serde_json::to_string(&app).unwrap();
+    assert_eq!(json.matches("\"description\":").count(), 1);
+    assert_eq!(json.matches("\"description_html\":").count(), 1);
+    let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(value["title"], "Example App");
+    assert_eq!(value["description"], "Line one\r\nLine two");
+    assert_eq!(value["version"], "1.0.0");
+    assert_eq!(serde_json::from_str::<AppDetails>(&json).unwrap(), app);
 }

@@ -148,7 +148,7 @@ let app = client.app("com.example.app").await?;
 
 println!("{}", app.overview.title);
 println!("{:?}", app.version);
-println!("{:?}", app.description);
+println!("{:?}", app.overview.description);
 # Ok(())
 # }
 ```
@@ -593,14 +593,17 @@ Search and collection results contain:
 - optional numeric and localized score;
 - optional exact `Money`;
 - optional free/paid determination;
-- optional localized summary.
+- optional localized summary (`None` on collection cards and regular search
+  cards, which carry only the full description);
+- optional plain and HTML descriptions. Collection and search results hold the
+  text of the developer; `AppDetails` holds Google's translation when the
+  developer has no text in the requested language.
 
 ### `AppDetails`
 
 `AppDetails` contains an `overview: AppOverview` plus optional detailed
 metadata:
 
-- plain and HTML descriptions;
 - install text and min/max install counts;
 - rating/review counts and star histogram;
 - availability and in-app-purchase declaration;

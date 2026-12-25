@@ -14,3 +14,7 @@ versions are replaced with generic values. Raw captures are never committed.
 These files verify the public model and serialization contract. Synthetic wire
 fixtures in `tests/support/fixtures.rs` exercise the HTML and batchexecute
 parsers without any network access.
+
+The snapshots were written by PlayHound 0.2.0. Collection and search entries
+still hold the full description under `summary`, so the files also prove that
+JSON from that version loads.

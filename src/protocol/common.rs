@@ -26,6 +26,12 @@ pub(crate) fn developer_id(raw: Option<String>) -> Option<String> {
     }
 }
 
+/// Reads the description of an application record, translated when Google has a
+/// translation for the requested language.
+pub(crate) fn description_html(record: &Value) -> Option<String> {
+    parser::nonempty_text(record, &[12, 0, 0, 1]).or_else(|| parser::text(record, &[72, 0, 1]))
+}
+
 pub(crate) fn money(
     root: &Value,
     micros_path: &[usize],
@@ -62,6 +68,8 @@ pub(crate) fn search_overview(item: &Value) -> Option<AppOverview> {
         price,
         is_free,
         summary: parser::plain_text(item, &[4, 1, 1, 1, 1]),
+        description: None,
+        description_html: None,
     })
 }
 
@@ -79,6 +87,7 @@ pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
         &[57, 0, 0, 0, 0, 1, 0, 2],
     );
     let is_free = price.as_ref().map(Money::is_free);
+    let description_html = description_html(details);
     Some(AppOverview {
         store_url: store_url(&app_id),
         app_id,
@@ -91,6 +100,8 @@ pub(crate) fn hero_overview(hero: &Value) -> Option<AppOverview> {
         price,
         is_free,
         summary: parser::plain_text(details, &[73, 0, 1]),
+        description: description_html.as_deref().map(parser::html_to_plain_text),
+        description_html,
     })
 }
 
@@ -112,7 +123,10 @@ pub(crate) fn card_overview(raw: &Value) -> Option<AppOverview> {
         score_text: parser::text(item, &[4, 0]),
         price,
         is_free,
-        summary: parser::plain_text(item, &[13, 1]),
+        // The only text on a card is the full description, never the summary.
+        summary: None,
+        description: parser::plain_text(item, &[13, 1]),
+        description_html: parser::text(item, &[13, 1]),
     })
 }
 
