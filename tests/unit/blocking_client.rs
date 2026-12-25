@@ -95,14 +95,14 @@ fn blocking_client_exercises_every_operation_without_network() {
             .as_str(),
         "com.example.search"
     );
-    assert!(!client.list(ListQuery::default()).unwrap().is_empty());
-    assert!(
-        !client
+    assert_ne!(client.list(ListQuery::default()).unwrap(), Vec::new());
+    assert_ne!(
+        client
             .reviews(ReviewQuery::new("com.example.app"))
             .unwrap()
-            .items
-            .is_empty()
+            .items,
+        Vec::new()
     );
-    assert!(!client.suggestions("example").unwrap().is_empty());
+    assert_ne!(client.suggestions("example").unwrap(), Vec::<String>::new());
     assert_eq!(transport.requests.lock().unwrap().len(), 5);
 }

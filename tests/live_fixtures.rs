@@ -17,11 +17,11 @@ fn normalized_live_snapshots_deserialize_into_public_models() {
             .expect("suggestions fixture");
 
     assert_generic_app(&app.overview);
-    assert!(!app.screenshot_urls.is_empty());
+    assert_ne!(app.screenshot_urls, Vec::new());
     for overview in search.iter().chain(&list) {
         assert_generic_app(overview);
     }
-    assert!(!reviews.is_empty());
+    assert_ne!(reviews, Vec::new());
     assert!(
         reviews
             .iter()

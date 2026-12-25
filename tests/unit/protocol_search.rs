@@ -39,5 +39,5 @@ fn discovers_current_results_after_a_featured_section() {
 #[test]
 fn skips_item_without_identity() {
     let html = search_html(vec![search_item(None, "Missing")], None);
-    assert!(parse_initial_search(&html).unwrap().0.is_empty());
+    assert_eq!(parse_initial_search(&html).unwrap().0, Vec::new());
 }

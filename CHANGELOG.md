@@ -4,6 +4,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+- **Breaking:** upgrade `jiff` from 0.2 to 1.x. The public timestamp fields on
+  the models now use `jiff` 1.x `Timestamp`, so code that names or passes these
+  values must also depend on `jiff` 1.x.
+- Upgrade `scraper` to 0.29 and refresh the locked dependencies, resolving all
+  RustSec advisories reported against the previous lockfile.
 - Discover current storefront search results across ordered page sections so
   featured content preceding the result list does not break parsing.
 - Add tag-triggered crates.io Trusted Publishing with OIDC authentication,
