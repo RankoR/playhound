@@ -4,15 +4,14 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 - The license is now Apache-2.0 instead of EUPL-1.2. Versions 0.1.0 and 0.2.0
   remain available under EUPL-1.2.
 - Search reaches up to about 250 results instead of about 30, and every result
   has its price. It uses the storefront search call and falls back to the search
   page of the website when Google refuses the call. Repeated applications are
   removed.
-- **Breaking:** `developer_id` is `None` for collection and search results,
-  whose cards carry no developer identifier (previously held the developer name);
-  URL-extracted `developer_id` values are now URL-decoded.
 - **Breaking:** `developer_id` is the numeric identifier that every developer
   has. It held the developer name for the many developers without a branded
   page. It is `None` for collection and search results, whose cards carry no
