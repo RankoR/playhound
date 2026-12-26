@@ -4,6 +4,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-26
+
 - A page of the website with status 200 and no application details is always
   `UnexpectedResponse`. It was `AppNotFound` when its text contained words such
   as "not found" or "We're sorry", which a block page can contain too. Google
