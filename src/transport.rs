@@ -4,7 +4,7 @@ use flate2::read::MultiGzDecoder;
 use futures_util::StreamExt;
 use reqwest::{
     Method, StatusCode,
-    header::{HeaderMap, LOCATION, RETRY_AFTER},
+    header::{ACCEPT_ENCODING, CONTENT_ENCODING, HeaderMap, LOCATION, RETRY_AFTER},
 };
 
 use crate::{
@@ -80,6 +80,12 @@ impl ReqwestTransport {
             .timeout(config.request_timeout)
             .connect_timeout(config.connect_timeout)
             .danger_accept_invalid_certs(config.accept_invalid_certs)
+            // Another crate of the same build may enable these features of
+            // Reqwest. PlayHound unpacks every answer itself.
+            .no_gzip()
+            .no_brotli()
+            .no_deflate()
+            .no_zstd()
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 5 {
                     return attempt.error("too many redirects");
@@ -114,6 +120,22 @@ impl ReqwestTransport {
             max_response_bytes: config.max_response_bytes,
         })
     }
+
+    fn request(&self, request: HttpRequest) -> Result<reqwest::RequestBuilder> {
+        let url = self
+            .base_url
+            .join(&request.path)
+            .map_err(|_| Error::invalid("path", "invalid request path"))?;
+        let builder = self
+            .client
+            .request(request.method, url)
+            .header(ACCEPT_ENCODING, ACCEPTED_ENCODING)
+            .query(&request.query);
+        Ok(match request.form {
+            Some(form) => builder.form(&form),
+            None => builder,
+        })
+    }
 }
 
 impl AsyncTransport for ReqwestTransport {
@@ -122,18 +144,8 @@ impl AsyncTransport for ReqwestTransport {
         request: HttpRequest,
     ) -> Pin<Box<dyn Future<Output = Result<HttpResponse>> + Send + 'a>> {
         Box::pin(async move {
-            let url = self
-                .base_url
-                .join(&request.path)
-                .map_err(|_| Error::invalid("path", "invalid request path"))?;
-            let mut builder = self
-                .client
-                .request(request.method, url)
-                .query(&request.query);
-            if let Some(form) = request.form {
-                builder = builder.form(&form);
-            }
-            let response = builder.send().await.map_err(transport_error)?;
+            let request = self.request(request)?;
+            let response = request.send().await.map_err(transport_error)?;
             read_response(response, self.max_response_bytes).await
         })
     }
@@ -141,8 +153,7 @@ impl AsyncTransport for ReqwestTransport {
 
 async fn read_response(response: reqwest::Response, limit: usize) -> Result<HttpResponse> {
     let status = response.status();
-    let retry_after = parse_retry_after(response.headers().get(RETRY_AFTER));
-    let location = redirect_target(response.headers());
+    let headers = response.headers().clone();
     if let Some(length) = response.content_length()
         && length > limit as u64
     {
@@ -157,12 +168,61 @@ async fn read_response(response: reqwest::Response, limit: usize) -> Result<Http
         }
         bytes.extend_from_slice(&chunk);
     }
-    let body = decode_body(bytes, limit)?;
+    http_response(status, &headers, bytes, limit)
+}
+
+/// Builds the response from its raw parts. `limit` bounds every unpacked form of
+/// the body; the caller has checked the size of the raw one.
+pub(crate) fn http_response(
+    status: StatusCode,
+    headers: &HeaderMap,
+    bytes: Vec<u8>,
+    limit: usize,
+) -> Result<HttpResponse> {
+    // Nobody reads the body of a refusal. A damaged one must not hide the status.
+    let body = if status.is_success() {
+        decode_body(remove_content_encoding(headers, bytes, limit)?, limit)?
+    } else {
+        String::new()
+    };
     Ok(HttpResponse {
         status: status.as_u16(),
-        retry_after,
-        location,
+        retry_after: parse_retry_after(headers.get(RETRY_AFTER)),
+        location: redirect_target(headers),
         body,
+    })
+}
+
+/// The only compression that PlayHound asks for and can unpack.
+pub(crate) const ACCEPTED_ENCODING: &str = "gzip";
+
+/// Removes the compression of the transfer.
+fn remove_content_encoding(headers: &HeaderMap, bytes: Vec<u8>, limit: usize) -> Result<Vec<u8>> {
+    let mut gzip = false;
+    for value in headers.get_all(CONTENT_ENCODING) {
+        match value
+            .as_bytes()
+            .trim_ascii()
+            .to_ascii_lowercase()
+            .as_slice()
+        {
+            b"" | b"identity" => {}
+            b"gzip" | b"x-gzip" if !gzip => gzip = true,
+            _ => {
+                return Err(Error::unexpected(
+                    "HTTP",
+                    format!("unsupported content encoding {value:?}"),
+                ));
+            }
+        }
+    }
+    if !gzip || bytes.is_empty() {
+        return Ok(bytes);
+    }
+    // Like a connection that breaks off, and unlike an unknown format, this can
+    // succeed on the next attempt.
+    gunzip(&bytes, limit, |error| Error::Transport {
+        message: format!("invalid gzip content encoding: {error}"),
     })
 }
 
@@ -171,12 +231,15 @@ const GZIP_MAGIC: [u8; 2] = [0x1f, 0x8b];
 
 /// Turns a response body into text and unpacks it when it is a gzip file.
 ///
-/// This is about files that are gzip themselves, such as the sitemaps. Reqwest
-/// already removed the compression of the transfer. `limit` bounds the unpacked
+/// This is about files that are gzip themselves, such as the sitemaps. The
+/// compression of the transfer is already removed. `limit` bounds the unpacked
 /// size, so a small file cannot fill the memory.
-pub(crate) fn decode_body(bytes: Vec<u8>, limit: usize) -> Result<String> {
+fn decode_body(bytes: Vec<u8>, limit: usize) -> Result<String> {
     let bytes = if bytes.starts_with(&GZIP_MAGIC) {
-        gunzip(&bytes, limit)?
+        gunzip(&bytes, limit, |error| Error::Parse {
+            operation: "HTTP",
+            message: format!("invalid gzip file: {error}"),
+        })?
     } else {
         bytes
     };
@@ -186,15 +249,16 @@ pub(crate) fn decode_body(bytes: Vec<u8>, limit: usize) -> Result<String> {
     })
 }
 
-fn gunzip(bytes: &[u8], limit: usize) -> Result<Vec<u8>> {
+fn gunzip(
+    bytes: &[u8],
+    limit: usize,
+    invalid: impl FnOnce(std::io::Error) -> Error,
+) -> Result<Vec<u8>> {
     let mut output = Vec::new();
     MultiGzDecoder::new(bytes)
         .take((limit as u64).saturating_add(1))
         .read_to_end(&mut output)
-        .map_err(|error| Error::Parse {
-            operation: "HTTP",
-            message: format!("invalid gzip file: {error}"),
-        })?;
+        .map_err(invalid)?;
     if output.len() > limit {
         return Err(Error::ResponseTooLarge { limit });
     }
@@ -257,7 +321,7 @@ fn parse_retry_after(value: Option<&reqwest::header::HeaderValue>) -> Option<std
         .map(std::time::Duration::from_secs)
 }
 
-pub(crate) fn redirect_target(headers: &HeaderMap) -> Option<String> {
+fn redirect_target(headers: &HeaderMap) -> Option<String> {
     headers.get(LOCATION)?.to_str().ok().map(ToOwned::to_owned)
 }
 
