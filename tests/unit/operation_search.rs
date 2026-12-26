@@ -194,3 +194,22 @@ fn a_failed_or_unreadable_continuation_page_is_an_error() {
 fn unreadable_card() -> serde_json::Value {
     serde_json::json!([["moved"]])
 }
+
+#[test]
+fn without_the_fallback_a_refused_call_is_the_error() {
+    for (refused, kind) in [
+        (Ok(rejected_rpc("lGYRle", 5)), ErrorKind::RpcStatus),
+        (
+            Ok("not an envelope".to_owned()),
+            ErrorKind::UnexpectedResponse,
+        ),
+        (
+            Err(Error::HttpStatus { status: 404 }),
+            ErrorKind::HttpStatus,
+        ),
+    ] {
+        let mut operation = SearchOperation::new(SearchQuery::new("example"), Locale::default())
+            .web_page_fallback(false);
+        assert_eq!(operation.accept(refused).unwrap_err().kind(), kind);
+    }
+}

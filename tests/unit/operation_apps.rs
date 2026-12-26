@@ -13,9 +13,23 @@ fn app_ids(count: usize) -> Vec<AppId> {
 /// Runs the operation; `respond` gets each request and returns its outcome.
 fn drive(
     app_ids: Vec<AppId>,
+    respond: impl FnMut(&HttpRequest) -> Result<String>,
+) -> (Vec<Result<AppDetails>>, Vec<HttpRequest>) {
+    drive_operation(AppsOperation::new(app_ids, Locale::default()), respond)
+}
+
+fn drive_without_fallback(
+    app_ids: Vec<AppId>,
+    respond: impl FnMut(&HttpRequest) -> Result<String>,
+) -> (Vec<Result<AppDetails>>, Vec<HttpRequest>) {
+    let operation = AppsOperation::new(app_ids, Locale::default()).web_page_fallback(false);
+    drive_operation(operation, respond)
+}
+
+fn drive_operation(
+    mut operation: AppsOperation,
     mut respond: impl FnMut(&HttpRequest) -> Result<String>,
 ) -> (Vec<Result<AppDetails>>, Vec<HttpRequest>) {
-    let mut operation = AppsOperation::new(app_ids, Locale::default());
     let mut requests = Vec::new();
     while let Some(request) = operation.next_request() {
         let outcome = respond(&request);
@@ -222,4 +236,60 @@ fn an_oversized_response_fails_only_its_own_applications() {
         }
     });
     assert_eq!(kinds(&apps), [Some(ErrorKind::ResponseTooLarge), None]);
+}
+
+#[test]
+fn without_the_fallback_each_application_keeps_the_error_of_its_own_call() {
+    let (apps, requests) = drive_without_fallback(app_ids(5), |_| {
+        Ok(apps_rpc([
+            (0, Ok(app_root())),
+            (1, Err(5)),
+            (2, Err(13)),
+            // An answer in an unknown format, and none at all for the last one.
+            (3, Ok(serde_json::json!([]))),
+        ]))
+    });
+    assert_eq!(requests.len(), 1);
+    assert_eq!(
+        kinds(&apps),
+        [
+            None,
+            Some(ErrorKind::NotFound),
+            Some(ErrorKind::RpcStatus),
+            Some(ErrorKind::UnexpectedResponse),
+            Some(ErrorKind::UnexpectedResponse),
+        ]
+    );
+    assert!(matches!(apps[2], Err(Error::RpcStatus { code: 13, .. })));
+}
+
+#[test]
+fn without_the_fallback_a_refused_request_fails_only_its_own_applications() {
+    for error in [
+        Error::HttpStatus { status: 404 },
+        Error::Parse {
+            operation: "HTTP",
+            message: "response is not valid UTF-8".into(),
+        },
+    ] {
+        let (apps, requests) = drive_without_fallback(app_ids(51), |request| {
+            if rpc_calls(request).len() == 50 {
+                Err(error.clone())
+            } else {
+                Ok(apps_rpc([(0, Ok(app_root()))]))
+            }
+        });
+        assert_eq!(requests.len(), 2);
+        let mut expected = vec![Some(error.kind()); 50];
+        expected.push(None);
+        assert_eq!(kinds(&apps), expected);
+    }
+}
+
+#[test]
+fn without_the_fallback_a_blocked_client_still_stops_after_three_requests() {
+    let (apps, requests) =
+        drive_without_fallback(app_ids(1000), |_| Err(Error::HttpStatus { status: 403 }));
+    assert_eq!(requests.len(), 3);
+    assert_eq!(kinds(&apps), vec![Some(ErrorKind::HttpStatus); 1000]);
 }

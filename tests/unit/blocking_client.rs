@@ -7,9 +7,9 @@ use crate::{
     test_support::fixtures::{
         app_root, app_rpc, apps_rpc, categories_rpc, developer_apps_rpc, developer_record,
         developer_rpc, event, event_list_rpc, events_rpc, home_row, home_rpc, list_rpc,
-        promotion_page_rpc, promotion_rpc, reviews_rpc, robots_txt, search_card, search_page_rpc,
-        search_rpc, similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml, stories_rpc,
-        story, suggestions_rpc,
+        promotion_page_rpc, promotion_rpc, rejected_rpc, reviews_rpc, robots_txt, search_card,
+        search_page_rpc, search_rpc, similar_cluster, similar_rpc, sitemap_index_xml, sitemap_xml,
+        stories_rpc, story, suggestions_rpc,
     },
     transport::{HttpRequest, HttpResponse},
 };
@@ -310,4 +310,61 @@ fn blocking_invalid_review_ids_never_reach_transport() {
         }
     }
     assert!(transport.requests.lock().unwrap().is_empty());
+}
+
+#[test]
+fn blocking_calls_without_the_fallback_return_their_error_after_one_request() {
+    let config = ClientBuilder::default().web_page_fallback(false).config;
+    let refused = |rejected: String| {
+        [
+            (
+                refused_response(200, &rejected),
+                crate::ErrorKind::RpcStatus,
+            ),
+            (
+                refused_response(500, "refused"),
+                crate::ErrorKind::HttpStatus,
+            ),
+            (
+                refused_response(200, "changed"),
+                crate::ErrorKind::UnexpectedResponse,
+            ),
+        ]
+    };
+    for (response, kind) in refused(apps_rpc([(0, Err(13))])) {
+        let transport = FakeBlockingTransport::with_responses([response.clone(), response]);
+        let client = Client::with_test_config(config.clone(), transport.clone());
+        let error = client.app("com.example.app").unwrap_err();
+        assert_eq!(error.kind(), kind);
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+
+        let request = AppsRequest::new(["com.example.app"]);
+        let apps = client.apps(request).unwrap();
+        assert_eq!(apps[0].as_ref().unwrap_err().kind(), kind);
+        assert_eq!(transport.requests.lock().unwrap().len(), 2);
+    }
+    for (response, kind) in refused(rejected_rpc("lGYRle", 13)) {
+        let transport = FakeBlockingTransport::with_responses([response]);
+        let client = Client::with_test_config(config.clone(), transport.clone());
+        let error = client.search("example").unwrap_err();
+        assert_eq!(error.kind(), kind);
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+    }
+
+    let missing = refused_response(200, &apps_rpc([(0, Err(5))]));
+    let transport = FakeBlockingTransport::with_responses([missing]);
+    let client = Client::with_test_config(config, transport.clone());
+    let error = client.app("com.example.app").unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::NotFound);
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+}
+
+#[allow(clippy::unnecessary_wraps)]
+fn refused_response(status: u16, body: &str) -> Result<HttpResponse> {
+    Ok(HttpResponse {
+        status,
+        retry_after: None,
+        location: None,
+        body: body.to_owned(),
+    })
 }

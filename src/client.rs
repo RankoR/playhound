@@ -94,6 +94,22 @@ impl ClientBuilder {
         self
     }
 
+    /// Chooses what happens when Google refuses the call of `app`, `apps`, or
+    /// `search`, or when its answer cannot be read. Enabled by default.
+    ///
+    /// When enabled, the page of the website is requested instead, and the error
+    /// of the call is only logged. When disabled, there is no second request and
+    /// that error is returned: [`Error::RpcStatus`], [`Error::HttpStatus`],
+    /// [`Error::UnexpectedResponse`], or [`Error::Parse`]. A missing application
+    /// is [`Error::AppNotFound`] in both cases.
+    ///
+    /// The page has no signing certificates and lacks other details, so disable
+    /// this when you need them.
+    pub fn web_page_fallback(mut self, enabled: bool) -> Self {
+        self.config.web_page_fallback = enabled;
+        self
+    }
+
     /// Disables server-certificate verification.
     ///
     /// This is dangerous and should only be used for controlled troubleshooting.
@@ -257,7 +273,8 @@ impl Client {
     /// Fetches complete application metadata.
     ///
     /// When Google refuses the details call or its answer cannot be read, the
-    /// details page of the website is used instead.
+    /// details page of the website is used instead, unless
+    /// [`web_page_fallback`](ClientBuilder::web_page_fallback) is disabled.
     ///
     /// # Errors
     ///
@@ -267,7 +284,12 @@ impl Client {
         let request = request.into();
         let app_id = validate_app_id(&request.app_id)?;
         let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
-        let mut apps = self.run(AppsOperation::new(vec![app_id], locale)).await?;
+        let mut apps = self
+            .run(
+                AppsOperation::new(vec![app_id], locale)
+                    .web_page_fallback(self.config.web_page_fallback),
+            )
+            .await?;
         apps.pop()
             .ok_or_else(|| Error::unexpected("app", "operation returned no result"))?
     }
@@ -280,10 +302,13 @@ impl Client {
     ///
     /// When Google refuses a details call or its answer cannot be read, the
     /// details page of the website is used instead, one request for each such
-    /// application. A connection failure, a rate limit, or three requests in a
-    /// row with an HTTP error status end the operation: finished results stay,
-    /// and every application without an answer gets that error. An answer above
-    /// the response-size limit fails all applications of its request.
+    /// application. If [`web_page_fallback`](ClientBuilder::web_page_fallback) is
+    /// disabled, the application gets the error of its call.
+    ///
+    /// A connection failure, a rate limit, or three requests in a row with an HTTP
+    /// error status end the operation: finished results stay, and every
+    /// application without an answer gets that error. An answer above the
+    /// response-size limit fails all applications of its request.
     ///
     /// # Errors
     ///
@@ -296,14 +321,19 @@ impl Client {
             .map(|app_id| validate_app_id(app_id))
             .collect::<Result<Vec<_>>>()?;
         let locale = request.locale.unwrap_or_else(|| self.config.locale.clone());
-        self.run(AppsOperation::new(app_ids, locale)).await
+        self.run(
+            AppsOperation::new(app_ids, locale).web_page_fallback(self.config.web_page_fallback),
+        )
+        .await
     }
 
     /// Searches applications and follows continuation pages up to the requested limit.
     ///
     /// Google Play returns at most about 250 results for a term. When it refuses
     /// the search call, the search page of the website is used instead, which
-    /// may hold fewer results.
+    /// may hold fewer results. If
+    /// [`web_page_fallback`](ClientBuilder::web_page_fallback) is disabled, the
+    /// error of the call is returned.
     ///
     /// # Errors
     ///
@@ -318,7 +348,10 @@ impl Client {
             .locale
             .clone()
             .unwrap_or_else(|| self.config.locale.clone());
-        self.run(SearchOperation::new(request, locale)).await
+        self.run(
+            SearchOperation::new(request, locale).web_page_fallback(self.config.web_page_fallback),
+        )
+        .await
     }
 
     /// Fetches a Google Play application collection.

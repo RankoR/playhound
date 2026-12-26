@@ -202,7 +202,8 @@ for (id, app) in ids.iter().zip(client.apps(AppsRequest::new(ids)).await?) {
 
 When Google refuses a details call or its answer cannot be read, PlayHound logs
 a warning and reads the details page of the website instead, one page for each
-such application.
+such application. `.web_page_fallback(false)` on the client builder turns this
+off; see [Website fallback](#website-fallback).
 
 A connection failure, a rate limit, or three requests in a row with an HTTP
 error status end the operation. Finished results stay, and every application
@@ -240,6 +241,7 @@ returned rather than partial results from earlier pages.
 
 When Google refuses the search call, PlayHound logs a warning and reads the
 search page of the website instead, which may hold fewer results.
+`.web_page_fallback(false)` on the client builder turns this off.
 
 ### Collections
 
@@ -885,6 +887,7 @@ Default configuration:
 | Client-side rate limit | Disabled |
 | Retries | Disabled |
 | TLS certificate verification | Enabled |
+| Website fallback | Enabled |
 
 Timeouts, the maximum response size, and a request interval must be nonzero, and
 the interval is at most a year. A retry policy's maximum delay must not be shorter
@@ -893,6 +896,24 @@ than its base delay.
 `danger_accept_invalid_certs(true)` disables server-certificate validation.
 It is intentionally named as a dangerous operation and should be limited to
 controlled troubleshooting. It should not be used in production.
+
+### Website fallback
+
+When Google refuses the call of `app`, `apps`, or `search`, or its answer cannot
+be read, PlayHound requests the page of the website instead. That page has no
+signing certificates, for example. Turn it off when such details are not useful:
+
+```rust
+let client = playhound::Client::builder()
+    .web_page_fallback(false)
+    .build()?;
+# Ok::<(), playhound::Error>(())
+```
+
+There is no second request then, and the error of the call is returned:
+`RpcStatus`, `HttpStatus`, `UnexpectedResponse`, or `Parse`. In `apps`, only the
+applications of the refused call get it. A missing application is `AppNotFound`
+in both cases.
 
 ## Localization
 

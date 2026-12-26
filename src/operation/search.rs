@@ -18,6 +18,7 @@ pub(crate) struct SearchOperation {
     locale: Locale,
     stage: Stage,
     pages: AppPages,
+    web_page_fallback: bool,
 }
 
 impl SearchOperation {
@@ -27,7 +28,14 @@ impl SearchOperation {
             query,
             locale,
             stage: Stage::Call,
+            web_page_fallback: true,
         }
+    }
+
+    /// Chooses whether a refused call leads to the search page or to its error.
+    pub(crate) fn web_page_fallback(mut self, enabled: bool) -> Self {
+        self.web_page_fallback = enabled;
+        self
     }
 
     /// Starts with the search page, as if Google had refused the call.
@@ -57,7 +65,7 @@ impl Operation for SearchOperation {
     fn accept(&mut self, outcome: Result<String>) -> Result<()> {
         let page = match self.stage {
             Stage::Call => match outcome.and_then(|body| protocol::parse_search(&body)) {
-                Err(error) if is_endpoint_failure(&error) => {
+                Err(error) if self.web_page_fallback && is_endpoint_failure(&error) => {
                     tracing::warn!(operation = "search", %error, "falling back to the search page");
                     self.stage = Stage::HtmlPage;
                     return Ok(());

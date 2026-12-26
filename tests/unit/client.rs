@@ -736,3 +736,44 @@ async fn home_follows_pages_and_validates_its_input() {
     assert_eq!(requests.len(), 2);
     assert!(requests[1].query.contains(&("gl".into(), "at".into())));
 }
+
+#[tokio::test]
+async fn calls_without_the_fallback_return_their_error_after_one_request() {
+    let config = ClientBuilder::default().web_page_fallback(false).config;
+    let refused = |rejected: String| {
+        [
+            (ok_status(200, &rejected), crate::ErrorKind::RpcStatus),
+            (ok_status(500, "refused"), crate::ErrorKind::HttpStatus),
+            (
+                ok_status(200, "changed"),
+                crate::ErrorKind::UnexpectedResponse,
+            ),
+        ]
+    };
+    for (response, kind) in refused(apps_rpc([(0, Err(13))])) {
+        let transport = FakeTransport::new([response.clone(), response]);
+        let client = Client::with_test_config(config.clone(), transport.clone());
+        let error = client.app("com.example.app").await.unwrap_err();
+        assert_eq!(error.kind(), kind);
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+
+        let request = AppsRequest::new(["com.example.app"]);
+        let apps = client.apps(request).await.unwrap();
+        assert_eq!(apps[0].as_ref().unwrap_err().kind(), kind);
+        assert_eq!(transport.requests.lock().unwrap().len(), 2);
+    }
+    for (response, kind) in refused(rejected_rpc("lGYRle", 13)) {
+        let transport = FakeTransport::new([response]);
+        let client = Client::with_test_config(config.clone(), transport.clone());
+        let error = client.search("example").await.unwrap_err();
+        assert_eq!(error.kind(), kind);
+        assert_eq!(transport.requests.lock().unwrap().len(), 1);
+    }
+
+    let missing = ok_status(200, &apps_rpc([(0, Err(5))]));
+    let transport = FakeTransport::new([missing]);
+    let client = Client::with_test_config(config, transport.clone());
+    let error = client.app("com.example.app").await.unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::NotFound);
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+}
