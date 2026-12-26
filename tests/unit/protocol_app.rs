@@ -30,6 +30,46 @@ fn parses_complete_sanitized_app_fixture() {
 }
 
 #[test]
+fn unreadable_certificates_do_not_affect_the_other_fields() {
+    use crate::test_support::fixtures::{app_root, apps_rpc, set_path};
+
+    let parse = |root| {
+        let app_ids = [AppId::new("com.example.app").unwrap()];
+        let mut apps = parse_apps(&apps_rpc([(0, Ok(root))]), &app_ids).unwrap();
+        apps.remove(0).unwrap()
+    };
+    let expected = parse(app_root());
+    assert_eq!(
+        expected.signing_certificates.as_ref().map(Vec::len),
+        Some(1)
+    );
+    let mut root = app_root();
+    set_path(&mut root, &[71, 0, 1], serde_json::json!("other"));
+    assert_eq!(
+        parse(root),
+        AppDetails {
+            signing_certificates: None,
+            ..expected
+        }
+    );
+}
+
+#[test]
+fn certificates_on_the_web_page_are_unknown() {
+    use crate::test_support::fixtures::{app_html_from_root, app_root};
+
+    let root = app_root();
+    assert!(signing_certificates(&root).is_some());
+    let app = parse_app_html(
+        &app_html_from_root(root),
+        AppId::new("com.example.app").unwrap(),
+    )
+    .unwrap();
+    assert!(app.from_web_page);
+    assert_eq!(app.signing_certificates, None);
+}
+
+#[test]
 fn a_blank_developer_link_is_not_a_developer_page() {
     use crate::test_support::fixtures::{app_html_from_root, app_root, set_path};
 
@@ -431,13 +471,16 @@ fn call_answers_and_the_details_page_yield_the_same_details() {
     use crate::test_support::fixtures::{app_html, app_root, apps_rpc};
 
     let app_id = AppId::new("com.example.app").unwrap();
-    let from_page = AppDetails {
-        from_web_page: false,
-        ..parse_app_html(&app_html(), app_id.clone()).unwrap()
-    };
+    let from_page = parse_app_html(&app_html(), app_id.clone()).unwrap();
     let answers = parse_apps(&apps_rpc([(0, Ok(app_root()))]), &[app_id]).unwrap();
     assert_eq!(answers.len(), 1);
-    assert_eq!(answers[0].as_ref().unwrap(), &from_page);
+    let from_call = answers[0].as_ref().unwrap();
+    let expected = AppDetails {
+        from_web_page: false,
+        signing_certificates: from_call.signing_certificates.clone(),
+        ..from_page
+    };
+    assert_eq!(from_call, &expected);
 }
 
 #[test]

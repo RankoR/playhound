@@ -104,6 +104,37 @@ fn reviews_saved_by_an_earlier_version_still_deserialize() {
 }
 
 #[test]
+fn unknown_certificates_are_null_in_json() {
+    let mut json: serde_json::Value =
+        serde_json::from_str(include_str!("../fixtures/live/app.json")).unwrap();
+    let certificates = serde_json::json!([{"sha1": "aa", "sha256": "bb"}]);
+    json["signing_certificates"] = certificates.clone();
+    let known: AppDetails = serde_json::from_value(json.clone()).unwrap();
+    let written = serde_json::to_value(&known).unwrap();
+    assert_eq!(written["signing_certificates"], certificates);
+
+    // Version 0.3.0 wrote an empty list, and older ones no field.
+    let mut missing = json.clone();
+    missing
+        .as_object_mut()
+        .unwrap()
+        .remove("signing_certificates");
+    let mut empty = json.clone();
+    empty["signing_certificates"] = serde_json::json!([]);
+    let mut null = json;
+    null["signing_certificates"] = serde_json::Value::Null;
+    for saved in [missing, empty, null] {
+        let unknown: AppDetails = serde_json::from_value(saved).unwrap();
+        assert_eq!(unknown.signing_certificates, None);
+        let written = serde_json::to_value(&unknown).unwrap();
+        assert_eq!(
+            written.get("signing_certificates"),
+            Some(&serde_json::Value::Null)
+        );
+    }
+}
+
+#[test]
 fn review_enums_have_readable_json_forms() {
     let answer = |answer| ReviewAnswer {
         question: "vaf_example".into(),

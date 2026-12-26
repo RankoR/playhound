@@ -44,6 +44,8 @@ pub(crate) fn parse_app_html(html: &str, requested_id: AppId) -> Result<AppDetai
     let details = parse_payload(ds5, requested_id)?;
     Ok(AppDetails {
         from_web_page: true,
+        // The page has none. If it ever gets some, nobody has checked them.
+        signing_certificates: None,
         ..details
     })
 }

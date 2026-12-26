@@ -10,6 +10,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Keep the interval between requests without `governor`. As before, the first
   request starts at once, clones share the interval, and a cancelled request
   does not delay the others.
+- **Breaking:** `AppDetails::signing_certificates` is an `Option`. It is `None`,
+  and `null` in JSON instead of `[]`, when the certificates are unknown: the
+  details come from the page of the website, or Google sent no certificates or
+  one that cannot be read. Unreadable certificates were left out before, so a
+  list could be incomplete without a sign. `[]` in stored JSON is read as `None`,
+  but other lists stored by version 0.3.0 can still be incomplete.
 
 ## [0.3.0] - 2026-12-26
 

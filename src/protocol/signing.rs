@@ -6,16 +6,24 @@ use serde_json::Value;
 use crate::{SigningCertificate, parser};
 
 /// Reads the certificates that sign the packages of an application record.
-pub(crate) fn signing_certificates(record: &Value) -> Vec<SigningCertificate> {
+///
+/// An entry can hold the chain of a certificate: its own digests come first, and
+/// those of its issuers follow. The issuers sign no package, so only the first
+/// digests count.
+///
+/// Returns `None` unless there is a certificate and all of them are readable. A
+/// part of the list would look like the whole one.
+pub(crate) fn signing_certificates(record: &Value) -> Option<Vec<SigningCertificate>> {
     parser::items(record, &[71, 0])
         .iter()
-        .filter_map(|certificate| {
+        .map(|certificate| {
             Some(SigningCertificate {
                 sha1: fingerprint(certificate, 0, 20)?,
                 sha256: fingerprint(certificate, 1, 32)?,
             })
         })
-        .collect()
+        .collect::<Option<Vec<_>>>()
+        .filter(|certificates| !certificates.is_empty())
 }
 
 /// Turns a digest from unpadded URL-safe Base64 into hexadecimal text.

@@ -1059,7 +1059,9 @@ metadata:
 - permissions, in the groups that Google Play shows. Names and descriptions are
   localized, the `key` of a group is not. Google does not send the names of the
   Android permissions;
-- SHA-1 and SHA-256 fingerprints of the signing certificates;
+- SHA-1 and SHA-256 fingerprints of all signing certificates, or `None` when they
+  are unknown: the details come from the page of the website, Google sent none,
+  or PlayHound cannot read one of them;
 - target and minimum API level;
 - all countries where the application is offered;
 - support for Wear OS watches, and the version for computers with the system
