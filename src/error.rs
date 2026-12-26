@@ -95,7 +95,8 @@ pub enum Error {
     /// Network or TLS failure.
     #[error("transport error: {message}")]
     Transport {
-        /// Redacted transport message.
+        /// The failure and its reason, such as a DNS, TLS, or proxy error. It
+        /// holds neither the requested URL nor credentials.
         message: String,
     },
 

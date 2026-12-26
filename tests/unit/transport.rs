@@ -130,3 +130,96 @@ fn damaged_gzip_files_are_errors() {
         assert_eq!(error.kind(), crate::ErrorKind::Parse);
     }
 }
+
+/// An error whose message is `text` and whose source is the rest of the chain.
+#[derive(Debug)]
+struct Link {
+    text: &'static str,
+    source: Option<Box<Link>>,
+}
+
+impl std::fmt::Display for Link {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.text)
+    }
+}
+
+impl StdError for Link {
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        self.source.as_deref().map(|source| source as _)
+    }
+}
+
+fn chain(texts: &[&'static str]) -> Link {
+    let (text, rest) = texts.split_first().unwrap();
+    Link {
+        text,
+        source: (!rest.is_empty()).then(|| Box::new(chain(rest))),
+    }
+}
+
+#[test]
+fn an_error_is_described_with_all_its_sources_but_without_repetitions() {
+    for (texts, message) in [
+        (&["only"][..], "only"),
+        (
+            &["sending failed", "connect error", "Connection refused"],
+            "sending failed: connect error: Connection refused",
+        ),
+        (&["outer: inner", "inner"], "outer: inner"),
+        (&["failed", "failed", "reason"], "failed: reason"),
+        (&["failed", "failed: reason"], "failed: reason"),
+        (&["one", "two", "one"], "one: two"),
+    ] {
+        assert_eq!(chain_message(&chain(texts)), message);
+    }
+}
+
+#[test]
+fn credentials_anywhere_in_the_chain_are_redacted() {
+    let error = chain(&[
+        "sending failed",
+        "cannot connect to http://login:secret@proxy.example:8080",
+        "refused for login",
+    ]);
+    let error = Error::Transport {
+        message: chain_message(&error),
+    };
+    for text in [error.to_string(), format!("{error:?}")] {
+        for hidden in ["login", "secret", "proxy.example"] {
+            assert!(!text.contains(hidden), "{text}");
+        }
+    }
+}
+
+/// A response whose body breaks off with an error.
+fn broken_response() -> reqwest::Response {
+    let failure = std::io::Error::other(chain(&["connection lost", "reset by peer"]));
+    let body = futures_util::stream::iter([Ok("part"), Err(failure)]);
+    http::Response::new(reqwest::Body::wrap_stream(body)).into()
+}
+
+#[tokio::test]
+async fn a_body_that_breaks_off_is_a_transport_error_with_its_reason() {
+    let error = read_response(broken_response(), 100).await.unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::Transport);
+    let message = error.to_string();
+    assert!(
+        message.contains("connection lost: reset by peer"),
+        "{message}"
+    );
+}
+
+#[tokio::test]
+async fn the_url_is_not_part_of_the_message() {
+    let error = broken_response().bytes().await.unwrap_err();
+    let url = "https://login:secret@play.google.com/private?token=1";
+    let error = transport_error(error.with_url(url.parse().unwrap()));
+    // The reason stays, because no credentials are left to redact.
+    assert!(error.to_string().contains("reset by peer"));
+    for text in [error.to_string(), format!("{error:?}")] {
+        for hidden in ["login", "secret", "private", "http"] {
+            assert!(!text.contains(hidden), "{text}");
+        }
+    }
+}

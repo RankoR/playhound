@@ -44,6 +44,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"], option
 url = { version = "2", features = ["serde"] }
 
 [dev-dependencies]
+http = "1"
 proptest = "1"
 tokio = { version = "1.52", features = ["macros", "rt-multi-thread", "time", "test-util"] }
 
