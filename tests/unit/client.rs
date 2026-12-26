@@ -1,3 +1,7 @@
+use std::{future::Future, pin::Pin};
+
+use futures_util::{FutureExt, future::join_all};
+
 use super::*;
 use crate::{
     Promotion,
@@ -8,7 +12,7 @@ use crate::{
         rejected_rpc, robots_txt, search_card, search_page_rpc, search_rpc, similar_rpc,
         sitemap_index_xml, sitemap_xml, stories_rpc, story,
     },
-    transport::{HttpResponse, test_support::FakeTransport},
+    transport::{AsyncTransport, HttpResponse, test_support::FakeTransport},
 };
 
 #[test]
@@ -59,6 +63,153 @@ async fn request_interval_also_separates_the_pages_of_one_operation() {
     let apps = client.search("example").await.unwrap();
     assert_eq!(apps.len(), 2);
     assert!(start.elapsed() >= interval);
+}
+
+/// Remembers when each request starts.
+struct TimedTransport {
+    answers: Arc<FakeTransport>,
+    starts: Mutex<Vec<Instant>>,
+}
+
+impl AsyncTransport for TimedTransport {
+    fn execute<'a>(
+        &'a self,
+        request: HttpRequest,
+    ) -> Pin<Box<dyn Future<Output = Result<HttpResponse>> + Send + 'a>> {
+        self.starts.lock().unwrap().push(Instant::now());
+        self.answers.execute(request)
+    }
+}
+
+fn timed_client(
+    config: ClientConfig,
+    answers: impl IntoIterator<Item = Result<HttpResponse>>,
+) -> (Client, Arc<TimedTransport>) {
+    let transport = Arc::new(TimedTransport {
+        answers: FakeTransport::new(answers),
+        starts: Mutex::default(),
+    });
+    (
+        Client::with_test_config(config, transport.clone()),
+        transport,
+    )
+}
+
+fn with_interval(interval: Duration) -> ClientConfig {
+    ClientConfig {
+        request_interval: Some(interval),
+        ..ClientConfig::default()
+    }
+}
+
+/// Checks that no request starts before its turn. A busy computer can only make
+/// a start later.
+fn assert_turns(begin: Instant, starts: &[Instant], interval: Duration) {
+    for (turn, start) in (0..).zip(starts) {
+        assert!(*start >= begin + interval * turn, "turn {turn}");
+    }
+}
+
+#[tokio::test]
+async fn concurrent_requests_of_clones_share_the_interval() {
+    let interval = Duration::from_millis(40);
+    let (client, transport) = timed_client(with_interval(interval), (0..5).map(|_| ok(app_rpc())));
+    let clones: Vec<_> = (0..5).map(|_| client.clone()).collect();
+    let begin = Instant::now();
+    let apps = join_all(clones.iter().map(|client| client.app("com.example.app"))).await;
+    assert!(apps.iter().all(Result::is_ok));
+    let starts = transport.starts.lock().unwrap();
+    assert_eq!(starts.len(), 5);
+    assert_turns(begin, &starts, interval);
+}
+
+#[tokio::test]
+async fn retries_wait_for_the_request_interval() {
+    let interval = Duration::from_millis(40);
+    let config = ClientConfig {
+        retry_policy: RetryPolicy::exponential(2)
+            .base_delay(Duration::ZERO)
+            .max_delay(Duration::ZERO),
+        ..with_interval(interval)
+    };
+    let unavailable = || {
+        Ok(HttpResponse {
+            status: 503,
+            ..ok(String::new())?
+        })
+    };
+    let (client, transport) = timed_client(config, [unavailable(), unavailable(), ok(app_rpc())]);
+    let begin = Instant::now();
+    client.app("com.example.app").await.unwrap();
+    let starts = transport.starts.lock().unwrap();
+    assert_eq!(starts.len(), 3);
+    assert_turns(begin, &starts, interval);
+}
+
+#[test]
+fn only_a_request_interval_makes_requests_wait() {
+    let answers = || (0..10).map(|_| ok(app_rpc()));
+    // The answers are ready, so a request that does not wait ends at once.
+    let (client, _) = timed_client(ClientConfig::default(), answers());
+    for _ in 0..10 {
+        assert!(client.app("com.example.app").now_or_never().is_some());
+    }
+    let (client, _) = timed_client(with_interval(Duration::from_secs(3600)), answers());
+    assert!(client.app("com.example.app").now_or_never().is_some());
+    assert!(client.app("com.example.app").now_or_never().is_none());
+    assert!(
+        client
+            .clone()
+            .app("com.example.app")
+            .now_or_never()
+            .is_none()
+    );
+}
+
+#[test]
+fn an_idle_time_saves_no_requests() {
+    let second = Duration::from_secs(1);
+    let throttle = Throttle::new(second);
+    let begin = Instant::now();
+    assert_eq!(throttle.take_turn(begin), None);
+    assert_eq!(throttle.take_turn(begin), Some(second));
+    let later = begin + second * 100;
+    assert_eq!(throttle.take_turn(later), None);
+    assert_eq!(throttle.take_turn(later), Some(second));
+    assert_eq!(throttle.take_turn(later + second), None);
+}
+
+#[test]
+fn requests_that_wake_up_late_do_not_start_together() {
+    let interval = Duration::from_millis(100);
+    let (client, transport) = timed_client(with_interval(interval), (0..4).map(|_| ok(app_rpc())));
+    assert!(client.app("com.example.app").now_or_never().is_some());
+    let mut waiting: Vec<_> = (0..3)
+        .map(|_| Box::pin(client.app("com.example.app")))
+        .collect();
+    // On a busy computer, one of them can already start here.
+    waiting.retain_mut(|request| request.as_mut().now_or_never().is_none());
+    // Nobody asks the requests for longer than all their turns take.
+    std::thread::sleep(interval * 4);
+    let earlier = transport.starts.lock().unwrap().len();
+    let begin = Instant::now();
+    for request in &mut waiting {
+        let _ = request.as_mut().now_or_never();
+    }
+    let starts = transport.starts.lock().unwrap();
+    assert_turns(begin, &starts[earlier..], interval);
+}
+
+#[test]
+fn cancelled_requests_do_not_delay_others() {
+    let hour = Duration::from_secs(3600);
+    let throttle = Throttle::new(hour);
+    assert!(throttle.wait().now_or_never().is_some());
+    let started = Instant::now();
+    for _ in 0..200 {
+        assert!(throttle.wait().now_or_never().is_none());
+    }
+    assert_eq!(throttle.take_turn(started + hour), None);
 }
 
 #[cfg(feature = "unstable-live-check")]

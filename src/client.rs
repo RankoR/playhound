@@ -1,6 +1,8 @@
-use std::{num::NonZeroU32, sync::Arc, time::Duration};
-
-use governor::{DefaultDirectRateLimiter, Quota, RateLimiter};
+use std::{
+    num::NonZeroU32,
+    sync::{Arc, Mutex, PoisonError},
+    time::{Duration, Instant},
+};
 
 use crate::{
     AppDetails, AppEvent, AppOverview, AppRequest, AppsRequest, CategoryInfo, Developer,
@@ -138,12 +140,52 @@ fn validate_config(config: &ClientConfig) -> Result<()> {
     Ok(())
 }
 
+/// Keeps an interval between the starts of requests.
+struct Throttle {
+    interval: Duration,
+    /// Earliest start of the next request. `None` before the first one.
+    next: Mutex<Option<Instant>>,
+}
+
+impl Throttle {
+    fn new(interval: Duration) -> Self {
+        Self {
+            interval,
+            next: Mutex::new(None),
+        }
+    }
+
+    /// Waits for the turn of one request.
+    ///
+    /// A request takes its turn only when it starts. So a cancelled one costs
+    /// nothing, and requests that wake up late still keep the interval.
+    async fn wait(&self) {
+        while let Some(delay) = self.take_turn(Instant::now()) {
+            futures_timer::Delay::new(delay).await;
+        }
+    }
+
+    /// Reserves the interval after `now` for a request that starts now, or
+    /// returns the time until the next turn.
+    fn take_turn(&self, now: Instant) -> Option<Duration> {
+        let mut next = self.next.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(next) = *next
+            && next > now
+        {
+            return Some(next - now);
+        }
+        *next = Some(now + self.interval);
+        None
+    }
+}
+
 /// Async Google Play scraper client.
 #[derive(Clone)]
 pub struct Client {
     config: Arc<ClientConfig>,
     transport: DynAsyncTransport,
-    rate_limiter: Option<Arc<DefaultDirectRateLimiter>>,
+    /// Clones share it.
+    throttle: Option<Arc<Throttle>>,
 }
 
 impl std::fmt::Debug for Client {
@@ -170,13 +212,13 @@ impl Client {
     }
 
     fn from_parts(config: ClientConfig, transport: DynAsyncTransport) -> Self {
-        let quota = config.request_interval.and_then(Quota::with_period);
-        let rate_limiter =
-            quota.map(|quota| Arc::new(RateLimiter::direct(quota.allow_burst(NonZeroU32::MIN))));
+        let throttle = config
+            .request_interval
+            .map(|interval| Arc::new(Throttle::new(interval)));
         Self {
             config: Arc::new(config),
             transport,
-            rate_limiter,
+            throttle,
         }
     }
 
@@ -646,8 +688,8 @@ impl Client {
         let policy = &self.config.retry_policy;
         let mut retry = 0;
         loop {
-            if let Some(limiter) = &self.rate_limiter {
-                limiter.until_ready().await;
+            if let Some(throttle) = &self.throttle {
+                throttle.wait().await;
             }
             let outcome = self
                 .transport
