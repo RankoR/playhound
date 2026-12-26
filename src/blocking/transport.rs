@@ -1,13 +1,13 @@
 use std::io::Read;
 
-use reqwest::header::RETRY_AFTER;
+use reqwest::header::ACCEPT_ENCODING;
 
 use crate::{
     Error, Result,
     config::{ClientConfig, ProxyScope},
     transport::{
-        HttpRequest, HttpResponse, chain_message, decode_body, error_message, proxy_error,
-        redirect_target, transport_error,
+        ACCEPTED_ENCODING, HttpRequest, HttpResponse, chain_message, error_message, http_response,
+        proxy_error, transport_error,
     },
 };
 
@@ -28,6 +28,12 @@ impl Transport {
             .timeout(config.request_timeout)
             .connect_timeout(config.connect_timeout)
             .danger_accept_invalid_certs(config.accept_invalid_certs)
+            // Another crate of the same build may enable these features of
+            // Reqwest. PlayHound unpacks every answer itself.
+            .no_gzip()
+            .no_brotli()
+            .no_deflate()
+            .no_zstd()
             .redirect(reqwest::redirect::Policy::custom(|attempt| {
                 if attempt.previous().len() >= 5 {
                     return attempt.error("too many redirects");
@@ -60,35 +66,33 @@ impl Transport {
             max_response_bytes: config.max_response_bytes,
         })
     }
-}
 
-impl BlockingTransport for Transport {
-    fn execute(&self, request: HttpRequest) -> Result<HttpResponse> {
+    fn request(&self, request: HttpRequest) -> Result<reqwest::blocking::RequestBuilder> {
         let url = self
             .base_url
             .join(&request.path)
             .map_err(|_| Error::invalid("path", "invalid request path"))?;
-        let mut builder = self
+        let builder = self
             .client
             .request(request.method, url)
+            .header(ACCEPT_ENCODING, ACCEPTED_ENCODING)
             .query(&request.query);
-        if let Some(form) = request.form {
-            builder = builder.form(&form);
-        }
-        let response = builder.send().map_err(transport_error)?;
+        Ok(match request.form {
+            Some(form) => builder.form(&form),
+            None => builder,
+        })
+    }
+}
+
+impl BlockingTransport for Transport {
+    fn execute(&self, request: HttpRequest) -> Result<HttpResponse> {
+        let request = self.request(request)?;
+        let response = request.send().map_err(transport_error)?;
         read_response(response, self.max_response_bytes)
     }
 }
 
 fn read_response(mut response: reqwest::blocking::Response, limit: usize) -> Result<HttpResponse> {
-    let status = response.status().as_u16();
-    let retry_after = response
-        .headers()
-        .get(RETRY_AFTER)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.parse::<u64>().ok())
-        .map(std::time::Duration::from_secs);
-    let location = redirect_target(response.headers());
     if response
         .content_length()
         .is_some_and(|length| length > limit as u64)
@@ -104,13 +108,7 @@ fn read_response(mut response: reqwest::blocking::Response, limit: usize) -> Res
     if bytes.len() > limit {
         return Err(Error::ResponseTooLarge { limit });
     }
-    let body = decode_body(bytes, limit)?;
-    Ok(HttpResponse {
-        status,
-        retry_after,
-        location,
-        body,
-    })
+    http_response(response.status(), response.headers(), bytes, limit)
 }
 
 /// Reqwest wraps its own error in the one that `Read` returns.

@@ -223,3 +223,114 @@ async fn the_url_is_not_part_of_the_message() {
         }
     }
 }
+
+fn raw_response(status: u16, encodings: &[&str], body: Vec<u8>) -> reqwest::Response {
+    let mut response = http::Response::new(body);
+    *response.status_mut() = StatusCode::from_u16(status).unwrap();
+    for encoding in encodings {
+        let encoding = encoding.parse().unwrap();
+        response.headers_mut().append(CONTENT_ENCODING, encoding);
+    }
+    response.into()
+}
+
+#[test]
+fn requests_ask_only_for_gzip() {
+    let transport = ReqwestTransport::new(&ClientConfig::default()).unwrap();
+    let request = transport.request(HttpRequest {
+        method: Method::POST,
+        path: "/example".into(),
+        query: vec![("hl".into(), "en".into())],
+        form: Some(vec![("f.req".into(), "[]".into())]),
+    });
+    let request = request.unwrap().build().unwrap();
+    assert_eq!(
+        request.url().as_str(),
+        "https://play.google.com/example?hl=en"
+    );
+    let encodings: Vec<_> = request.headers().get_all(ACCEPT_ENCODING).iter().collect();
+    assert_eq!(encodings, ["gzip"]);
+}
+
+#[tokio::test]
+async fn compressed_and_plain_responses_are_read() {
+    for (encodings, body) in [
+        (&[][..], b"text".to_vec()),
+        (&["identity"], b"text".to_vec()),
+        (&["gzip"], gzip(b"text")),
+        (&["X-GZIP"], gzip(b"text")),
+        // Files that are gzip themselves, without and with a compressed transfer.
+        (&[], gzip(b"text")),
+        (&["gzip"], gzip(&gzip(b"text"))),
+    ] {
+        let response = read_response(raw_response(200, encodings, body), 100).await;
+        assert_eq!(response.unwrap().body, "text", "{encodings:?}");
+    }
+    let empty = read_response(raw_response(200, &["gzip"], Vec::new()), 100).await;
+    assert_eq!(empty.unwrap().body, "");
+}
+
+#[tokio::test]
+async fn a_damaged_compressed_response_is_a_transport_error() {
+    let mut packed = gzip(b"some content that is long enough to cut");
+    packed.truncate(packed.len() - 9);
+    for damaged in [packed, b"not gzip".to_vec()] {
+        let response = read_response(raw_response(200, &["gzip"], damaged), 1_000).await;
+        assert_eq!(response.unwrap_err().kind(), crate::ErrorKind::Transport);
+    }
+}
+
+#[tokio::test]
+async fn an_unknown_content_encoding_is_an_error() {
+    for encodings in [
+        &["br"][..],
+        &["gzip, br"],
+        &["gzip", "zstd"],
+        &["gzip", "gzip"],
+    ] {
+        let response = read_response(raw_response(200, encodings, gzip(b"text")), 100).await;
+        let error = response.unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
+        let last = encodings.last().unwrap();
+        assert!(error.to_string().contains(last), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn the_limit_applies_to_the_compressed_and_the_unpacked_size() {
+    let content = vec![b'a'; 10_000];
+    let packed = gzip(&content);
+    let packed_twice = gzip(&packed);
+    let size = packed.len();
+    assert!(size < 1_000);
+    for (encodings, body, limit, fits) in [
+        (&["gzip"][..], &packed, 10_000, true),
+        (&["gzip"], &packed, 9_999, false),
+        (&["gzip"], &packed, size - 1, false),
+        (&[], &packed, 9_999, false),
+        (&["gzip"], &packed_twice, 10_000, true),
+        (&["gzip"], &packed_twice, 9_999, false),
+    ] {
+        let response = read_response(raw_response(200, encodings, body.clone()), limit).await;
+        match response {
+            Ok(response) => assert!(fits && response.body.len() == content.len()),
+            Err(error) => {
+                assert!(!fits);
+                assert_eq!(error.kind(), crate::ErrorKind::ResponseTooLarge);
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_unreadable_body_does_not_hide_a_refusal() {
+    for (encodings, body) in [
+        (&["br"][..], b"packed".to_vec()),
+        (&["gzip"], b"damaged".to_vec()),
+        (&[], vec![0xff]),
+    ] {
+        let response = read_response(raw_response(429, encodings, body), 100).await;
+        let error = classify(response.unwrap()).unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::RateLimited);
+    }
+}

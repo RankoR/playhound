@@ -60,7 +60,8 @@ impl ClientBuilder {
         self.config.connect_timeout = timeout;
         self
     }
-    /// Sets the maximum accepted response size, which also bounds an unpacked gzip file.
+    /// Sets the maximum accepted response size. It bounds the compressed response
+    /// as well as the unpacked one.
     pub fn max_response_bytes(mut self, bytes: usize) -> Self {
         self.config.max_response_bytes = bytes;
         self

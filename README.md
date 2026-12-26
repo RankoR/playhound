@@ -124,6 +124,10 @@ playhound = { path = "../google-play-scraper", default-features = false }
 The asynchronous `playhound::Client` is always available. Enabling
 `blocking` adds the synchronous API; it does not replace the async client.
 
+PlayHound enables none of Reqwest's decompression features, so it does not change
+how other Reqwest clients in the same build treat compressed responses. It asks
+for gzip and unpacks it itself.
+
 ## Quick start
 
 ```rust
@@ -883,7 +887,7 @@ Default configuration:
 | Environment/system proxy discovery | Enabled |
 | Request timeout | 30 seconds |
 | Connection timeout | 10 seconds |
-| Maximum response body | 32 MiB |
+| Maximum response body, compressed and unpacked | 32 MiB |
 | Client-side rate limit | Disabled |
 | Retries | Disabled |
 | TLS certificate verification | Enabled |
@@ -1248,7 +1252,7 @@ match client.app("com.example.app").await {
 | `RpcStatus` | Google answered with HTTP 200 but rejected the storefront call. |
 | `Transport` | DNS, connection, TLS, proxy, timeout, or body-read failure. The message names the reason. |
 | `ResponseTooLarge` | The configured response-size limit was exceeded. |
-| `UnexpectedResponse` | Google returned an unknown response shape. |
+| `UnexpectedResponse` | Google returned an unknown response shape or content encoding. |
 | `Parse` | Recognized response data could not be converted. |
 | `Configuration` | Client construction or configuration failed. |
 
@@ -1658,7 +1662,7 @@ response-shape changes.
 ### Security
 
 - TLS validation is enabled by default.
-- Response bodies are bounded to 32 MiB by default.
+- Response bodies are bounded to 32 MiB by default, both compressed and unpacked.
 - Redirects are limited and restricted to the Google Play host.
 - Proxy credentials are redacted from diagnostic formatting.
 - No JavaScript from storefront pages is executed.

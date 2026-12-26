@@ -16,6 +16,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   of a failure, such as a DNS or TLS error or a refused connection. They no
   longer contain the requested URL. Credentials stay hidden, now in the blocking
   client also when a response breaks off or the client cannot be created.
+- Do not enable the `brotli`, `charset`, `deflate`, `gzip`, `json`, and `zstd`
+  features of Reqwest. Cargo enabled them for every Reqwest client in the same
+  build, and those clients then unpacked responses on their own. An application
+  that relied on this must enable the features itself. PlayHound asks for gzip,
+  unpacks it itself, and has 14 fewer dependencies.
+- `max_response_bytes` also bounds the compressed size of a response. An unknown
+  content encoding is `UnexpectedResponse`.
+- A refusal by HTTP status keeps its status when its body cannot be read as text.
 
 ## [0.4.0] - 2026-12-26
 
