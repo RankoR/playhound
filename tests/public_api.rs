@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use playhound::{AppId, ErrorKind, Locale, Money, Proxy};
+use playhound::{AppDetails, AppId, ErrorKind, Locale, Money, Proxy};
 
 #[test]
 fn validates_public_value_types() {
@@ -27,6 +27,18 @@ fn a_request_interval_has_limits() {
         let builder = builder.clone().request_interval(interval);
         let error = builder.build().unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Configuration);
+    }
+}
+
+#[test]
+fn stored_details_keep_known_certificates_and_read_an_empty_list_as_unknown() {
+    let known = serde_json::json!([{"sha1": "aa", "sha256": "bb"}]);
+    for (stored, count) in [(serde_json::json!([]), None), (known, Some(1))] {
+        let mut app: serde_json::Value =
+            serde_json::from_str(include_str!("fixtures/live/app.json")).unwrap();
+        app["signing_certificates"] = stored;
+        let app: AppDetails = serde_json::from_value(app).unwrap();
+        assert_eq!(app.signing_certificates.map(|list| list.len()), count);
     }
 }
 

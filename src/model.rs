@@ -577,10 +577,21 @@ pub struct AppDetails {
     /// application needs none, and for the few that Google sends no list for.
     #[serde(default)]
     pub permissions: Vec<PermissionGroup>,
-    /// Certificates that sign the installed application. Always empty when
-    /// [`from_web_page`](Self::from_web_page) is `true`.
-    #[serde(default)]
-    pub signing_certificates: Vec<SigningCertificate>,
+    /// Certificates that sign the installed application. The list is never
+    /// empty, and it holds every signer that Google sent, without its issuers.
+    ///
+    /// `None` means unknown, not unsigned. It is always `None` when
+    /// [`from_web_page`](Self::from_web_page) is `true`. Otherwise Google sent
+    /// no certificates, or at least one that PlayHound cannot read. That almost
+    /// certainly means that Google changed the format: on 26 December 2026 all
+    /// of 29,186 checked applications had fingerprints, including those that
+    /// cannot be installed.
+    ///
+    /// With more than one certificate, it is not known whether a package has all
+    /// of them or only one. A list in JSON stored by version 0.3.0 can lack
+    /// certificates that were unreadable.
+    #[serde(default, deserialize_with = "signing::nonempty")]
+    pub signing_certificates: Option<Vec<SigningCertificate>>,
     /// API level that the application targets, for example `36`. `None` when
     /// Google sends no data about the version, as for many applications in
     /// pre-registration.

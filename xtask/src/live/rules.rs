@@ -69,8 +69,9 @@ pub const DETAILS: &[Rule] = &[
     present("permissions.name", 45),
     present("permissions.key", 45),
     present("permissions.permissions", 45),
-    present("signing_certificates.sha1", 50),
-    present("signing_certificates.sha256", 50),
+    // Every application has them, but not when its details come from the page.
+    present("signing_certificates.sha1", 80),
+    present("signing_certificates.sha256", 80),
     rule("target_sdk", Test::Between(1.0, 99.0), 50),
     rule("min_sdk", Test::Between(1.0, 99.0), 35),
     present("countries", 50),
