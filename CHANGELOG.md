@@ -12,6 +12,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Add `ClientBuilder::web_page_fallback` to both clients. With `false`, `app`,
   `apps`, and `search` return the error of a refused or unreadable call instead
   of requesting the page of the website. The default stays `true`.
+- The messages of `Error::Transport` and `Error::Configuration` name the reason
+  of a failure, such as a DNS or TLS error or a refused connection. They no
+  longer contain the requested URL. Credentials stay hidden, now in the blocking
+  client also when a response breaks off or the client cannot be created.
 
 ## [0.4.0] - 2026-12-26
 

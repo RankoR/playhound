@@ -5,7 +5,10 @@ use reqwest::header::RETRY_AFTER;
 use crate::{
     Error, Result,
     config::{ClientConfig, ProxyScope},
-    transport::{HttpRequest, HttpResponse, decode_body, redirect_target},
+    transport::{
+        HttpRequest, HttpResponse, chain_message, decode_body, error_message, proxy_error,
+        redirect_target, transport_error,
+    },
 };
 
 pub(super) trait BlockingTransport: Send + Sync {
@@ -45,13 +48,11 @@ impl Transport {
                 ProxyScope::Http => reqwest::Proxy::http(proxy.url.as_str()),
                 ProxyScope::Https => reqwest::Proxy::https(proxy.url.as_str()),
             }
-            .map_err(|_| Error::Configuration {
-                message: "invalid proxy configuration".into(),
-            })?;
+            .map_err(proxy_error)?;
             builder = builder.proxy(built);
         }
         let client = builder.build().map_err(|error| Error::Configuration {
-            message: error.to_string(),
+            message: error_message(error),
         })?;
         Ok(Self {
             client,
@@ -74,51 +75,54 @@ impl BlockingTransport for Transport {
         if let Some(form) = request.form {
             builder = builder.form(&form);
         }
-        let mut response = builder.send().map_err(map_error)?;
-        let status = response.status().as_u16();
-        let retry_after = response
-            .headers()
-            .get(RETRY_AFTER)
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.parse::<u64>().ok())
-            .map(std::time::Duration::from_secs);
-        let location = redirect_target(response.headers());
-        if response
-            .content_length()
-            .is_some_and(|length| length > self.max_response_bytes as u64)
-        {
-            return Err(Error::ResponseTooLarge {
-                limit: self.max_response_bytes,
-            });
-        }
-        let mut bytes = Vec::new();
-        response
-            .by_ref()
-            .take(self.max_response_bytes as u64 + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|error| Error::Transport {
-                message: error.to_string(),
-            })?;
-        if bytes.len() > self.max_response_bytes {
-            return Err(Error::ResponseTooLarge {
-                limit: self.max_response_bytes,
-            });
-        }
-        let body = decode_body(bytes, self.max_response_bytes)?;
-        Ok(HttpResponse {
-            status,
-            retry_after,
-            location,
-            body,
-        })
+        let response = builder.send().map_err(transport_error)?;
+        read_response(response, self.max_response_bytes)
     }
 }
 
-fn map_error(error: reqwest::Error) -> Error {
-    let message = if error.to_string().contains('@') {
-        "request failed (credential-bearing URL redacted)".into()
-    } else {
-        error.to_string()
-    };
-    Error::Transport { message }
+fn read_response(mut response: reqwest::blocking::Response, limit: usize) -> Result<HttpResponse> {
+    let status = response.status().as_u16();
+    let retry_after = response
+        .headers()
+        .get(RETRY_AFTER)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok())
+        .map(std::time::Duration::from_secs);
+    let location = redirect_target(response.headers());
+    if response
+        .content_length()
+        .is_some_and(|length| length > limit as u64)
+    {
+        return Err(Error::ResponseTooLarge { limit });
+    }
+    let mut bytes = Vec::new();
+    response
+        .by_ref()
+        .take((limit as u64).saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(body_error)?;
+    if bytes.len() > limit {
+        return Err(Error::ResponseTooLarge { limit });
+    }
+    let body = decode_body(bytes, limit)?;
+    Ok(HttpResponse {
+        status,
+        retry_after,
+        location,
+        body,
+    })
 }
+
+/// Reqwest wraps its own error in the one that `Read` returns.
+fn body_error(error: std::io::Error) -> Error {
+    error.downcast().map_or_else(
+        |error| Error::Transport {
+            message: chain_message(&error),
+        },
+        transport_error,
+    )
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/blocking_transport.rs"]
+mod tests;

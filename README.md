@@ -983,8 +983,8 @@ http://username:password@proxy.example:8080
 socks5h://username:password@proxy.example:1080
 ```
 
-PlayHound redacts credentials from proxy `Debug` output and credential-bearing
-transport errors. Avoid putting credentials in source code, shell history, or
+PlayHound redacts credentials from proxy `Debug` output and transport errors.
+Transport errors do not contain the requested URL either. Avoid putting credentials in source code, shell history, or
 committed configuration.
 
 ## Retries and rate limiting
@@ -1246,7 +1246,7 @@ match client.app("com.example.app").await {
 | `RateLimited` | Google Play returned a rate-limit/service-unavailable response, or redirected to Google's captcha page. |
 | `HttpStatus` | Another non-success HTTP status was returned. |
 | `RpcStatus` | Google answered with HTTP 200 but rejected the storefront call. |
-| `Transport` | DNS, connection, TLS, timeout, or body-read failure. |
+| `Transport` | DNS, connection, TLS, proxy, timeout, or body-read failure. The message names the reason. |
 | `ResponseTooLarge` | The configured response-size limit was exceeded. |
 | `UnexpectedResponse` | Google returned an unknown response shape. |
 | `Parse` | Recognized response data could not be converted. |

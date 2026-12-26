@@ -1,4 +1,4 @@
-use std::{future::Future, io::Read, pin::Pin, sync::Arc};
+use std::{error::Error as StdError, future::Future, io::Read, pin::Pin, sync::Arc};
 
 use flate2::read::MultiGzDecoder;
 use futures_util::StreamExt;
@@ -102,13 +102,11 @@ impl ReqwestTransport {
                 ProxyScope::Http => reqwest::Proxy::http(url),
                 ProxyScope::Https => reqwest::Proxy::https(url),
             }
-            .map_err(|_| Error::Configuration {
-                message: "invalid proxy configuration".into(),
-            })?;
+            .map_err(proxy_error)?;
             builder = builder.proxy(built);
         }
         let client = builder.build().map_err(|error| Error::Configuration {
-            message: redact_transport_error(&error.to_string()),
+            message: error_message(error),
         })?;
         Ok(Self {
             client,
@@ -135,37 +133,37 @@ impl AsyncTransport for ReqwestTransport {
             if let Some(form) = request.form {
                 builder = builder.form(&form);
             }
-            let response = builder.send().await.map_err(map_reqwest_error)?;
-            let status = response.status();
-            let retry_after = parse_retry_after(response.headers().get(RETRY_AFTER));
-            let location = redirect_target(response.headers());
-            if let Some(length) = response.content_length()
-                && length > self.max_response_bytes as u64
-            {
-                return Err(Error::ResponseTooLarge {
-                    limit: self.max_response_bytes,
-                });
-            }
-            let mut stream = response.bytes_stream();
-            let mut bytes = Vec::new();
-            while let Some(chunk) = stream.next().await {
-                let chunk = chunk.map_err(map_reqwest_error)?;
-                if bytes.len().saturating_add(chunk.len()) > self.max_response_bytes {
-                    return Err(Error::ResponseTooLarge {
-                        limit: self.max_response_bytes,
-                    });
-                }
-                bytes.extend_from_slice(&chunk);
-            }
-            let body = decode_body(bytes, self.max_response_bytes)?;
-            Ok(HttpResponse {
-                status: status.as_u16(),
-                retry_after,
-                location,
-                body,
-            })
+            let response = builder.send().await.map_err(transport_error)?;
+            read_response(response, self.max_response_bytes).await
         })
     }
+}
+
+async fn read_response(response: reqwest::Response, limit: usize) -> Result<HttpResponse> {
+    let status = response.status();
+    let retry_after = parse_retry_after(response.headers().get(RETRY_AFTER));
+    let location = redirect_target(response.headers());
+    if let Some(length) = response.content_length()
+        && length > limit as u64
+    {
+        return Err(Error::ResponseTooLarge { limit });
+    }
+    let mut stream = response.bytes_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        let chunk = chunk.map_err(transport_error)?;
+        if bytes.len().saturating_add(chunk.len()) > limit {
+            return Err(Error::ResponseTooLarge { limit });
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    let body = decode_body(bytes, limit)?;
+    Ok(HttpResponse {
+        status: status.as_u16(),
+        retry_after,
+        location,
+        body,
+    })
 }
 
 /// First bytes of a gzip file. They are never valid UTF-8, so no text body starts with them.
@@ -203,10 +201,42 @@ fn gunzip(bytes: &[u8], limit: usize) -> Result<Vec<u8>> {
     Ok(output)
 }
 
-fn map_reqwest_error(error: reqwest::Error) -> Error {
+pub(crate) fn transport_error(error: reqwest::Error) -> Error {
     Error::Transport {
-        message: redact_transport_error(&error.to_string()),
+        message: error_message(error),
     }
+}
+
+pub(crate) fn proxy_error(error: reqwest::Error) -> Error {
+    Error::Configuration {
+        message: format!("invalid proxy configuration: {}", error_message(error)),
+    }
+}
+
+/// Describes an error of Reqwest with its reason and without the URL.
+///
+/// Reqwest itself only tells that a request failed. The reason, such as a refused
+/// connection or an invalid certificate, is in the sources of the error.
+pub(crate) fn error_message(error: reqwest::Error) -> String {
+    chain_message(&error.without_url())
+}
+
+/// Joins the messages of an error and all its sources, without repetitions and
+/// without credentials.
+pub(crate) fn chain_message(error: &(dyn StdError + 'static)) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for error in std::iter::successors(Some(error), |error| (*error).source()) {
+        let text = error.to_string();
+        // Many errors repeat their source in their own message.
+        if parts.iter().any(|part| part.contains(&text)) {
+            continue;
+        }
+        if parts.last().is_some_and(|last| text.contains(last)) {
+            parts.pop();
+        }
+        parts.push(text);
+    }
+    redact_transport_error(&parts.join(": "))
 }
 
 fn redact_transport_error(message: &str) -> String {
