@@ -1,37 +1,145 @@
-use std::collections::HashMap;
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+};
 
+use html5ever::{
+    LocalName,
+    tendril::StrTendril,
+    tokenizer::{
+        BufferQueue, Tag, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer, TokenizerOpts,
+        states::RawKind,
+    },
+};
 use jiff::Timestamp;
-use scraper::{Html, Node, Selector};
 use serde_json::Value;
 use url::Url;
 
 use crate::{Error, Result};
 
-pub(crate) fn parse_html_data(html: &str) -> Result<HashMap<String, Value>> {
-    let document = Html::parse_document(html);
-    let selector = Selector::parse("script")
-        .map_err(|_| Error::unexpected("HTML", "internal script selector is invalid"))?;
-    let mut output = HashMap::new();
+/// A part of an HTML text, in the order of the text.
+enum HtmlPart {
+    Start(LocalName),
+    End(LocalName),
+    Text(StrTendril),
+}
 
-    for script in document.select(&selector) {
-        let text = script.text().collect::<String>();
-        if !text.contains("AF_initDataCallback") {
-            continue;
-        }
-        let Some(key) = extract_ds_key(&text) else {
-            continue;
-        };
-        let Some(data_start) = text.find("data:").map(|index| index + "data:".len()) else {
-            continue;
-        };
-        let input = text[data_start..].trim_start();
-        let mut values = serde_json::Deserializer::from_str(input).into_iter::<Value>();
-        if let Some(Ok(value)) = values.next() {
-            output.insert(key, value);
-        }
+/// Passes the parts of an HTML text to a function without building a tree.
+///
+/// The tokenizer does not know what the names of tags mean, so this tells it
+/// which elements hold raw text, as a browser with scripts does.
+struct HtmlReader<F> {
+    read: RefCell<F>,
+    /// Open `svg` and `math` elements. In them only `script` holds raw text, a
+    /// `<script/>` is empty, and CDATA sections are text.
+    foreign: Cell<usize>,
+    /// Whether a line break at the start of the next text is dropped.
+    skips_line_break: Cell<bool>,
+}
+
+fn read_html(input: &str, read: impl FnMut(HtmlPart)) {
+    let reader = HtmlReader {
+        read: RefCell::new(read),
+        foreign: Cell::new(0),
+        skips_line_break: Cell::new(false),
+    };
+    let tokenizer = Tokenizer::new(reader, TokenizerOpts::default());
+    let queue = BufferQueue::default();
+    queue.push_back(StrTendril::from(input));
+    // The reader never asks for a stop, so one call reads everything.
+    let _ = tokenizer.feed(&queue);
+    tokenizer.end();
+}
+
+impl<F: FnMut(HtmlPart)> HtmlReader<F> {
+    fn pass(&self, part: HtmlPart) {
+        (self.read.borrow_mut())(part);
     }
 
-    Ok(output)
+    fn start(&self, tag: Tag) -> TokenSinkResult<()> {
+        let is_foreign = self.foreign.get() > 0;
+        let next = match &*tag.name {
+            "svg" | "math" if !tag.self_closing => {
+                self.foreign.set(self.foreign.get() + 1);
+                TokenSinkResult::Continue
+            }
+            // Without content there is nothing to read.
+            "script" if is_foreign && tag.self_closing => return TokenSinkResult::Continue,
+            "script" => TokenSinkResult::RawData(RawKind::ScriptData),
+            _ if is_foreign => TokenSinkResult::Continue,
+            "title" | "textarea" => TokenSinkResult::RawData(RawKind::Rcdata),
+            "style" | "xmp" | "iframe" | "noembed" | "noframes" | "noscript" => {
+                TokenSinkResult::RawData(RawKind::Rawtext)
+            }
+            "plaintext" => TokenSinkResult::Plaintext,
+            _ => TokenSinkResult::Continue,
+        };
+        self.skips_line_break
+            .set(matches!(&*tag.name, "pre" | "listing" | "textarea"));
+        self.pass(HtmlPart::Start(tag.name));
+        next
+    }
+}
+
+impl<F: FnMut(HtmlPart)> TokenSink for HtmlReader<F> {
+    type Handle = ();
+
+    fn process_token(&self, token: Token, _line_number: u64) -> TokenSinkResult<()> {
+        let skips_line_break = self.skips_line_break.take();
+        match token {
+            Token::TagToken(tag) if tag.kind == TagKind::StartTag => return self.start(tag),
+            Token::TagToken(tag) => {
+                if matches!(&*tag.name, "svg" | "math") {
+                    self.foreign.set(self.foreign.get().saturating_sub(1));
+                }
+                self.pass(HtmlPart::End(tag.name));
+            }
+            Token::CharacterTokens(mut text) => {
+                if skips_line_break && text.starts_with('\n') {
+                    text.pop_front(1);
+                }
+                self.pass(HtmlPart::Text(text));
+            }
+            _ => {}
+        }
+        TokenSinkResult::Continue
+    }
+
+    fn adjusted_current_node_present_but_not_in_html_namespace(&self) -> bool {
+        self.foreign.get() > 0
+    }
+}
+
+pub(crate) fn parse_html_data(html: &str) -> HashMap<String, Value> {
+    let mut scripts = Vec::new();
+    let mut open = None;
+    read_html(html, |part| match part {
+        HtmlPart::Start(name) if &*name == "script" => open = Some(String::new()),
+        HtmlPart::End(name) if &*name == "script" => scripts.extend(open.take()),
+        HtmlPart::Text(text) => {
+            if let Some(script) = &mut open {
+                script.push_str(&text);
+            }
+        }
+        _ => {}
+    });
+    // The last script may have no end.
+    scripts.extend(open);
+    scripts
+        .iter()
+        .filter_map(|script| script_data(script))
+        .collect()
+}
+
+/// Reads the key and the data of a script that calls `AF_initDataCallback`.
+fn script_data(script: &str) -> Option<(String, Value)> {
+    if !script.contains("AF_initDataCallback") {
+        return None;
+    }
+    let key = extract_ds_key(script)?;
+    let (_, input) = script.split_once("data:")?;
+    let mut values = serde_json::Deserializer::from_str(input.trim_start()).into_iter::<Value>();
+    Some((key, values.next()?.ok()?))
 }
 
 fn extract_ds_key(script: &str) -> Option<String> {
@@ -227,17 +335,13 @@ pub(crate) fn text(value: &Value, path: &[usize]) -> Option<String> {
 }
 
 pub(crate) fn html_to_plain_text(input: &str) -> String {
-    let fragment = Html::parse_fragment(input);
     let mut output = String::with_capacity(input.len());
-    for node in fragment.tree.root().descendants() {
-        match node.value() {
-            Node::Text(text) => output.push_str(text),
-            Node::Element(element) if element.name() == "br" => {
-                output.push_str("\r\n");
-            }
-            _ => {}
-        }
-    }
+    read_html(input, |part| match part {
+        HtmlPart::Text(text) => output.push_str(&text),
+        // A browser reads `</br>` as `<br>`.
+        HtmlPart::Start(name) | HtmlPart::End(name) if &*name == "br" => output.push_str("\r\n"),
+        _ => {}
+    });
     output
 }
 

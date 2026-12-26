@@ -4,6 +4,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+- Read HTML with the tokenizer of `html5ever` instead of `scraper`. Texts and
+  web pages of Google Play give the same results as before. No dependency is
+  under MPL-2.0 any more.
+
 ## [0.3.0] - 2026-12-26
 
 - The license is now Apache-2.0 instead of EUPL-1.2. Versions 0.1.0 and 0.2.0

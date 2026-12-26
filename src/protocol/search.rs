@@ -24,7 +24,7 @@ pub(crate) fn parse_search(input: &str) -> Result<SearchPage> {
 
 /// Parses the search page of the website, which embeds the same answer.
 pub(crate) fn parse_search_html(html: &str) -> Result<SearchPage> {
-    parser::parse_html_data(html)?
+    parser::parse_html_data(html)
         .get("ds:4")
         .and_then(parse_sections)
         .ok_or_else(|| Error::unexpected("search", "missing recognized search-result payload"))
