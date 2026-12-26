@@ -306,8 +306,8 @@ impl Client {
     /// application. If [`web_page_fallback`](ClientBuilder::web_page_fallback) is
     /// disabled, the application gets the error of its call.
     ///
-    /// A connection failure, a rate limit, or three requests in a row with an HTTP
-    /// error status end the operation: finished results stay, and every
+    /// A connection failure, a rate limit, a block, or three requests in a row with
+    /// an HTTP error status end the operation: finished results stay, and every
     /// application without an answer gets that error. An answer above the
     /// response-size limit fails all applications of its request.
     ///

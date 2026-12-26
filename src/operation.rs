@@ -47,7 +47,7 @@ pub(crate) trait Operation {
 /// Reports whether another storefront endpoint may still answer after `error`.
 ///
 /// That holds when the storefront refused or changed one call, and not when the
-/// connection failed or the caller should slow down.
+/// connection failed, the caller should slow down, or Google blocks the caller.
 fn is_endpoint_failure(error: &Error) -> bool {
     matches!(
         error,

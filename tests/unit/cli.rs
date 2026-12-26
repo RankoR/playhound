@@ -108,6 +108,16 @@ fn rejected_calls_share_the_exit_status_of_failed_requests() {
 }
 
 #[test]
+fn a_block_has_its_own_exit_status() {
+    let status = |error| format!("{:?}", exit_code(&error));
+    assert_eq!(status(Error::Blocked), format!("{:?}", ExitCode::from(7)));
+    assert_eq!(
+        status(Error::RateLimited { retry_after: None }),
+        format!("{:?}", ExitCode::from(4))
+    );
+}
+
+#[test]
 fn batch_output_reports_every_application_on_its_own() {
     let missing = Err(Error::AppNotFound {
         app_id: "com.example.missing".into(),

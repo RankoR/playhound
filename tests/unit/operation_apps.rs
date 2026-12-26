@@ -181,9 +181,10 @@ fn refusals_count_only_in_a_row_and_a_missing_page_is_an_answer() {
 }
 
 #[test]
-fn connection_failures_and_rate_limits_stop_requests_and_keep_finished_results() {
+fn connection_failures_limits_and_blocks_stop_requests_and_keep_finished_results() {
     for error in [
         Error::RateLimited { retry_after: None },
+        Error::Blocked,
         Error::Transport {
             message: "timed out".into(),
         },

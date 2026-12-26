@@ -359,6 +359,27 @@ fn blocking_calls_without_the_fallback_return_their_error_after_one_request() {
     assert_eq!(transport.requests.lock().unwrap().len(), 1);
 }
 
+#[test]
+fn a_block_is_not_retried_and_does_not_lead_to_the_website() {
+    let blocked = Ok(HttpResponse {
+        status: 302,
+        retry_after: Some(Duration::ZERO),
+        location: Some("https://www.google.com/sorry/index".into()),
+        body: String::new(),
+    });
+    let config = crate::config::ClientConfig {
+        retry_policy: RetryPolicy::exponential(3)
+            .base_delay(Duration::ZERO)
+            .max_delay(Duration::ZERO),
+        ..crate::config::ClientConfig::default()
+    };
+    let transport = FakeBlockingTransport::with_responses([blocked]);
+    let client = Client::with_test_config(config, transport.clone());
+    let error = client.app("com.example.app").unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::Blocked);
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+}
+
 #[allow(clippy::unnecessary_wraps)]
 fn refused_response(status: u16, body: &str) -> Result<HttpResponse> {
     Ok(HttpResponse {

@@ -25,6 +25,7 @@ fn a_refused_or_lost_connection_is_an_obstacle() {
         Obstacle::behind(&Error::RateLimited { retry_after: None }),
         Some(Obstacle::RateLimited)
     );
+    assert_eq!(Obstacle::behind(&Error::Blocked), Some(Obstacle::Blocked));
     assert_eq!(
         Obstacle::behind(&Error::Transport {
             message: String::new()

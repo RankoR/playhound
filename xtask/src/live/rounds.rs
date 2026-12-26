@@ -17,7 +17,7 @@ const MIN_BROKEN_ROUNDS: usize = 2;
 const MAX_UNREACHABLE: usize = 2;
 /// Pause before the checks that did not pass run again.
 pub const PAUSE: Duration = Duration::from_secs(10 * 60);
-/// Pause after a rate limit.
+/// Pause after a rate limit or a captcha.
 pub const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(30 * 60);
 /// Time after which nothing new starts. The workflow stops the program after 180
 /// minutes, the last check can take 30, and the control requests 10.
@@ -91,7 +91,7 @@ pub async fn run(names: &[&'static str], runner: &mut impl Runner) -> Outcome {
         if pending.is_empty() || rounds == MAX_ROUNDS {
             break;
         }
-        let pause = if stop == Some(Obstacle::RateLimited) {
+        let pause = if stop.as_ref().is_some_and(is_limit) {
             RATE_LIMIT_PAUSE
         } else {
             PAUSE
@@ -126,6 +126,11 @@ pub async fn run(names: &[&'static str], runner: &mut impl Runner) -> Outcome {
     conclude(names, &pending, rounds, is_client_fine)
 }
 
+/// Reports whether Google wants no more requests from the client for now.
+fn is_limit(obstacle: &Obstacle) -> bool {
+    matches!(obstacle, Obstacle::RateLimited | Obstacle::Blocked)
+}
+
 /// Runs every pending check once, keeps those that did not pass, and returns the
 /// reason when the round ended early.
 async fn run_round(
@@ -141,7 +146,7 @@ async fn run_round(
         if stop.is_none() && runner.elapsed() >= TIME_LIMIT {
             stop = Some(Obstacle::NoTime);
         }
-        // More requests after a rate limit would only make it worse.
+        // More requests after a rate limit or a captcha would only make it worse.
         if stop.is_some() {
             check.obstacle.clone_from(&stop);
             log(runner, check.name, &[], stop.as_ref());
@@ -173,7 +178,7 @@ async fn run_round(
         } else {
             0
         };
-        if obstacle == Some(Obstacle::RateLimited) || unreachable == MAX_UNREACHABLE {
+        if obstacle.as_ref().is_some_and(is_limit) || unreachable == MAX_UNREACHABLE {
             stop = obstacle;
             stopper = Some(check);
         } else {

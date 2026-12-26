@@ -342,9 +342,7 @@ pub(crate) fn classify(response: HttpResponse) -> Result<String> {
                     .as_deref()
                     .is_some_and(leads_to_block_page) =>
         {
-            Err(Error::RateLimited {
-                retry_after: response.retry_after,
-            })
+            Err(Error::Blocked)
         }
         Some(StatusCode::TOO_MANY_REQUESTS | StatusCode::SERVICE_UNAVAILABLE) => {
             Err(Error::RateLimited {

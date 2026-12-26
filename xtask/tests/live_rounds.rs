@@ -207,11 +207,13 @@ async fn a_break_before_the_obstacle_does_not_hide_a_call_without_an_answer() {
 }
 
 #[tokio::test]
-async fn a_rate_limit_stops_the_round_and_waits_longer() {
-    let (outcome, script) = play(&["a", "b", "c"], [("b", vec![limited()])]).await;
-    assert_eq!(script.calls, ["a0", "b0", "c1", "b1"]);
-    assert_eq!(script.pauses, [RATE_LIMIT_PAUSE]);
-    assert_eq!(outcome.exit_code(), 0);
+async fn a_limit_or_a_captcha_stops_the_round_and_waits_longer() {
+    for obstacle in [Obstacle::RateLimited, Obstacle::Blocked] {
+        let (outcome, script) = play(&["a", "b", "c"], [("b", vec![blocked(obstacle)])]).await;
+        assert_eq!(script.calls, ["a0", "b0", "c1", "b1"]);
+        assert_eq!(script.pauses, [RATE_LIMIT_PAUSE]);
+        assert_eq!(outcome.exit_code(), 0);
+    }
 }
 
 #[tokio::test]
