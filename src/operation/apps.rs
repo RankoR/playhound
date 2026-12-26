@@ -34,6 +34,7 @@ pub(crate) struct AppsOperation {
     stage: Stage,
     results: Vec<Option<Result<AppDetails>>>,
     refusals: usize,
+    web_page_fallback: bool,
 }
 
 impl AppsOperation {
@@ -44,7 +45,18 @@ impl AppsOperation {
             app_ids,
             locale,
             refusals: 0,
+            web_page_fallback: true,
         }
+    }
+
+    /// Chooses whether a refused call leads to the details page or to its error.
+    pub(crate) fn web_page_fallback(mut self, enabled: bool) -> Self {
+        self.web_page_fallback = enabled;
+        self
+    }
+
+    fn falls_back_after(&self, error: &Error) -> bool {
+        self.web_page_fallback && is_endpoint_failure(error)
     }
 
     /// Reads the page of an application, as if Google had refused the call.
@@ -90,7 +102,7 @@ impl AppsOperation {
             Ok(answers) => {
                 for (index, answer) in batch.clone().zip(answers) {
                     self.results[index] = match answer {
-                        Err(error) if is_endpoint_failure(&error) => {
+                        Err(error) if self.falls_back_after(&error) => {
                             tracing::warn!(
                                 operation = "app",
                                 app_id = %self.app_ids[index],
@@ -103,7 +115,7 @@ impl AppsOperation {
                     };
                 }
             }
-            Err(error) if is_endpoint_failure(&error) => {
+            Err(error) if self.falls_back_after(&error) => {
                 tracing::warn!(
                     operation = "app",
                     applications = batch.len(),

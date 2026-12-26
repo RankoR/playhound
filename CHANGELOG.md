@@ -9,6 +9,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   as "not found" or "We're sorry", which a block page can contain too. Google
   answers with status 404 for a missing application, and that is still
   `AppNotFound`.
+- Add `ClientBuilder::web_page_fallback` to both clients. With `false`, `app`,
+  `apps`, and `search` return the error of a refused or unreadable call instead
+  of requesting the page of the website. The default stays `true`.
 
 ## [0.4.0] - 2026-12-26
 

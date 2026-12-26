@@ -135,6 +135,7 @@ pub(crate) struct ClientConfig {
     pub request_interval: Option<Duration>,
     pub retry_policy: RetryPolicy,
     pub accept_invalid_certs: bool,
+    pub web_page_fallback: bool,
 }
 
 impl ClientConfig {
@@ -167,6 +168,7 @@ impl Default for ClientConfig {
             request_interval: None,
             retry_policy: RetryPolicy::none(),
             accept_invalid_certs: false,
+            web_page_fallback: true,
         }
     }
 }
