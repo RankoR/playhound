@@ -4,6 +4,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-26
+
 - A redirect to the page where Google asks a blocked caller for a captcha is the
   new `Error::Blocked` with `ErrorKind::Blocked`. It was `Error::RateLimited`, so
   code that matches `RateLimited` to notice a captcha must be changed. The retry
