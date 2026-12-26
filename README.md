@@ -1701,5 +1701,5 @@ The declared MSRV is checked in CI with all features enabled.
 
 ## License
 
-PlayHound is licensed under the European Union Public Licence 1.2
-(`EUPL-1.2`). See the `LICENSE` file distributed with the project and crate.
+PlayHound is licensed under the Apache License 2.0 (`Apache-2.0`). See the
+`LICENSE` file distributed with the project and crate.

@@ -86,4 +86,4 @@ check", and click "Enable workflow", or run `gh workflow enable live-check.yml`.
 
 Keep changes focused. Explain user-visible behavior, tests, and any expected
 upstream response-shape assumptions. By contributing, you agree that your
-contribution is licensed under EUPL-1.2.
+contribution is licensed under Apache-2.0.
