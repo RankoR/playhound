@@ -4,6 +4,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 - Read HTML with the tokenizer of `html5ever` instead of `scraper`. Texts and
   web pages of Google Play give the same results as before. No dependency is
   under MPL-2.0 any more.

@@ -89,7 +89,7 @@ library:
 
 ```toml
 [dependencies]
-playhound = { version = "0.3", default-features = false }
+playhound = { version = "0.4", default-features = false }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -97,14 +97,14 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 ```toml
 [dependencies]
-playhound = { version = "0.3", default-features = false, features = ["blocking"] }
+playhound = { version = "0.4", default-features = false, features = ["blocking"] }
 ```
 
 ### Library and CLI
 
 ```toml
 [dependencies]
-playhound = "0.3"
+playhound = "0.4"
 ```
 
 During local development, a path dependency can be used:
