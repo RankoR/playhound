@@ -28,7 +28,7 @@ pub(crate) fn parse_apps(input: &str, app_ids: &[AppId]) -> Result<Vec<Result<Ap
 
 /// Parses the details page of the website, which embeds the same answer.
 pub(crate) fn parse_app_html(html: &str, requested_id: AppId) -> Result<AppDetails> {
-    let data = parser::parse_html_data(html)?;
+    let data = parser::parse_html_data(html);
     let ds5 = data.get("ds:5").ok_or_else(|| {
         if html.contains("id=\"error-section\"")
             || html.contains("not found")

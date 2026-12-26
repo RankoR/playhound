@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn extracts_script_json_without_evaluating_javascript() {
     let html = r#"<script>AF_initDataCallback({key: 'ds:5', hash: 'x', data:[1,{"ok":true}], sideChannel: {}});</script>"#;
-    let data = parse_html_data(html).unwrap();
+    let data = parse_html_data(html);
     assert_eq!(data["ds:5"][1]["ok"], true);
 }
 
@@ -24,18 +24,56 @@ fn parses_clean_and_chunked_rpc_envelopes() {
 #[test]
 fn malformed_input_is_an_error_not_a_panic() {
     assert!(parse_rpc_response("not json", "RPC", "test").is_err());
-    assert!(
-        parse_html_data("<html><script>broken</script></html>")
-            .unwrap()
-            .is_empty()
-    );
+    assert!(parse_html_data("<html><script>broken</script></html>").is_empty());
 }
 
 proptest::proptest! {
     #[test]
     fn arbitrary_text_never_panics_html_or_rpc_parsers(input in ".{0,2048}") {
         let _ = parse_html_data(&input);
+        let _ = html_to_plain_text(&input);
         let _ = parse_rpc_response(&input, "RPC", "test");
+    }
+
+    #[test]
+    fn arbitrary_tags_never_panic_html_parsers(input in "(</?(b|br|p|pre|script|style|title|svg|table|template|plaintext)/?>?|<!--|-->|&(amp|lt;|#39)|[<>&\"' \n\\x00a]){0,64}") {
+        let _ = parse_html_data(&input);
+        let _ = html_to_plain_text(&input);
+    }
+}
+
+#[test]
+fn scripts_are_raw_text() {
+    let data = |html: &str| parse_html_data(html).remove("ds:1");
+    let script = |value: &str| {
+        format!("<script nonce=x>AF_initDataCallback({{key: 'ds:1', data:{value}}});</script>")
+    };
+    let text = "<b>&amp;</b> </p> <!-- a < b";
+    let quoted = serde_json::json!(text).to_string();
+    assert_eq!(data(&script(&quoted)), Some(text.into()));
+    let unclosed = script("1").replace("</script>", "");
+    assert_eq!(data(&unclosed), Some(1.into()));
+    assert_eq!(data(&(script("1") + &script("2"))), Some(2.into()));
+    // An empty element of a drawing does not hide the scripts behind it.
+    for drawing in ["<svg><title/><style/><script/></svg>", "<svg/><path/>"] {
+        assert_eq!(data(&(drawing.to_owned() + &script("1"))), Some(1.into()));
+    }
+    assert_eq!(html_to_plain_text("<svg><script/></svg>&amp;"), "&");
+}
+
+#[test]
+fn text_that_only_looks_like_a_script_is_ignored() {
+    let script = "<script>AF_initDataCallback({key: 'ds:1', data:1});</script>";
+    for (start, end) in [
+        ("<!--", "-->"),
+        ("<textarea>", "</textarea>"),
+        ("<title>", "</title>"),
+        ("<style>", "</style>"),
+        ("<noscript>", "</noscript>"),
+        ("<a title=\"", "\">"),
+    ] {
+        let html = format!("{start}{script}{end}");
+        assert!(parse_html_data(&html).is_empty(), "{html}");
     }
 }
 
@@ -76,6 +114,35 @@ fn html_to_plain_text_decodes_entities_and_preserves_breaks() {
         "One\r\nTwo\r\nThree\r\nBold & 'quoted' \"hi\" <tag>"
     );
     assert_eq!(html_to_plain_text("Plain text"), "Plain text");
+}
+
+#[test]
+fn html_to_plain_text_reads_broken_html_like_a_browser() {
+    for (html, text) in [
+        ("", ""),
+        ("<p>One <b>two <i>three</b> four", "One two three four"),
+        ("</b>One</p></unknown>", "One"),
+        ("<ul><li>One<li>Two</ul>", "OneTwo"),
+        ("One<!-- <b>no</b> -->Two<!-->Three<!-- end", "OneTwoThree"),
+        (
+            "&amp &ampx &lt3 &#39 &#x27; &copy2026",
+            "& &x <3 ' ' \u{a9}2026",
+        ),
+        ("&bogus; &; & &amp;lt; &nbsp;|", "&bogus; &; & &lt; \u{a0}|"),
+        ("1 < 2, I <3 you, a<", "1 < 2, I <3 you, a<"),
+        ("One <b", "One "),
+        ("<a href=\"x>y\" title='<br>'>Link</a>", "Link"),
+        ("One</br>Two<br class=x>", "One\r\nTwo\r\n"),
+        ("One\r\nTwo\rThree\0", "One\nTwo\nThree"),
+        ("<pre>\nOne\n</pre>", "One\n"),
+        (
+            "<script>a &amp; <br></script><style>b</style>",
+            "a &amp; <br>b",
+        ),
+        ("<svg><![CDATA[<b>]]></svg><![CDATA[no]]>", "<b>"),
+    ] {
+        assert_eq!(html_to_plain_text(html), text, "{html}");
+    }
 }
 
 #[test]
