@@ -9,8 +9,10 @@ pub enum ErrorKind {
     /// The requested application does not exist, was removed, or is blocked in
     /// the requested country, or the requested review does not exist.
     NotFound,
-    /// Google Play asked the caller to slow down or to solve a captcha.
+    /// Google Play asked the caller to slow down.
     RateLimited,
+    /// Google blocked the caller and asks for a captcha.
+    Blocked,
     /// An HTTP request failed with a non-success status.
     HttpStatus,
     /// Google Play answered over HTTP but rejected the storefront call.
@@ -63,13 +65,21 @@ pub enum Error {
         review_id: String,
     },
 
-    /// Request rate-limited by the upstream service. A redirect to Google's
-    /// captcha page counts too.
+    /// Request rate-limited by the upstream service.
     #[error("request rate limited")]
     RateLimited {
         /// Server-provided delay, when present.
         retry_after: Option<Duration>,
     },
+
+    /// Google redirected the request to its captcha page.
+    ///
+    /// Only a person can solve the captcha. Unlike after
+    /// [`RateLimited`](Self::RateLimited), another request after a short pause is
+    /// unlikely to help and may prolong the block, so the retry policy does not
+    /// cover this error.
+    #[error("blocked by Google, which asks for a captcha")]
+    Blocked,
 
     /// An unexpected HTTP status.
     #[error("HTTP request failed with status {status}")]
@@ -140,6 +150,7 @@ impl Error {
             Self::InvalidInput { .. } => ErrorKind::InvalidInput,
             Self::AppNotFound { .. } | Self::ReviewNotFound { .. } => ErrorKind::NotFound,
             Self::RateLimited { .. } => ErrorKind::RateLimited,
+            Self::Blocked => ErrorKind::Blocked,
             Self::HttpStatus { .. } => ErrorKind::HttpStatus,
             Self::RpcStatus { .. } => ErrorKind::RpcStatus,
             Self::Transport { .. } => ErrorKind::Transport,

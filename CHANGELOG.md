@@ -4,6 +4,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+- A redirect to the page where Google asks a blocked caller for a captcha is the
+  new `Error::Blocked` with `ErrorKind::Blocked`. It was `Error::RateLimited`, so
+  code that matches `RateLimited` to notice a captcha must be changed. The retry
+  policy does not repeat such a request, and the exit status of the command line
+  is 7 instead of 4. Status 429 and 503 stay `RateLimited`.
+
 ## [0.4.1] - 2026-12-26
 
 - A page of the website with status 200 and no application details is always

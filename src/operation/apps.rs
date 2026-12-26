@@ -74,7 +74,7 @@ impl AppsOperation {
     /// Returns the error after which no further request makes sense.
     fn reason_to_stop(&mut self, outcome: &Result<String>) -> Option<Error> {
         match outcome {
-            Err(error @ (Error::RateLimited { .. } | Error::Transport { .. })) => {
+            Err(error @ (Error::RateLimited { .. } | Error::Blocked | Error::Transport { .. })) => {
                 Some(error.clone())
             }
             // The page answers this way for a missing application.

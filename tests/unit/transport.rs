@@ -34,14 +34,14 @@ fn classifies_success_rate_limits_and_other_statuses() {
 }
 
 #[test]
-fn a_redirect_to_the_block_page_is_a_rate_limit() {
+fn a_redirect_to_the_block_page_is_a_block() {
     let redirect = |status, location: Option<&str>| HttpResponse {
         location: location.map(Into::into),
         ..response(status)
     };
     let block_page = "https://www.google.com/sorry/index?continue=https://play.google.com/";
     let blocked = classify(redirect(302, Some(block_page))).unwrap_err();
-    assert_eq!(blocked.kind(), crate::ErrorKind::RateLimited);
+    assert_eq!(blocked.kind(), crate::ErrorKind::Blocked);
     for location in [
         None,
         Some("https://consent.google.com/m?continue=https://play.google.com/sorry/"),

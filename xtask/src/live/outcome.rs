@@ -45,6 +45,8 @@ pub fn key_part(text: &str) -> String {
 pub enum Obstacle {
     /// Google asked the client to slow down.
     RateLimited,
+    /// Google asked the client to solve a captcha.
+    Blocked,
     /// No answer came from Google.
     Unreachable,
     /// Google had an error of its own or refused the client.
@@ -70,6 +72,7 @@ impl Obstacle {
     pub fn behind(error: &Error) -> Option<Self> {
         match error {
             Error::RateLimited { .. } => Some(Self::RateLimited),
+            Error::Blocked => Some(Self::Blocked),
             Error::Transport { .. } => Some(Self::Unreachable),
             Error::HttpStatus { status } if is_refusal(*status) => Some(Self::Refused(*status)),
             _ => None,
@@ -81,6 +84,7 @@ impl std::fmt::Display for Obstacle {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::RateLimited => f.write_str("rate limit"),
+            Self::Blocked => f.write_str("captcha"),
             Self::Unreachable => f.write_str("connection failure"),
             Self::Refused(status) => write!(f, "HTTP status {status}"),
             Self::Needs(check) => write!(f, "not run, needs the data of `{check}`"),

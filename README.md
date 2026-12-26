@@ -209,8 +209,8 @@ a warning and reads the details page of the website instead, one page for each
 such application. `.web_page_fallback(false)` on the client builder turns this
 off; see [Website fallback](#website-fallback).
 
-A connection failure, a rate limit, or three requests in a row with an HTTP
-error status end the operation. Finished results stay, and every application
+A connection failure, a rate limit, a block, or three requests in a row with an
+HTTP error status end the operation. Finished results stay, and every application
 without an answer gets that error. An answer above the response-size limit
 fails all applications of its request.
 
@@ -1005,9 +1005,13 @@ let client = Client::builder()
 ```
 
 Only transient read-only failures are retried: transport failures, rate limits,
-and service-unavailable responses. A redirect to Google's captcha page counts as
-a rate limit. Other HTTP statuses, rejected storefront calls, invalid inputs,
-parsing errors, and upstream response drift are returned immediately.
+and service-unavailable responses. Other HTTP statuses, rejected storefront
+calls, invalid inputs, parsing errors, and upstream response drift are returned
+immediately.
+
+A redirect to Google's captcha page is `Error::Blocked` and is not retried
+either. Asking again after a few seconds is unlikely to help and may prolong the
+block.
 
 A valid server `Retry-After` delay is honored by default and capped by the
 configured maximum delay. Set `.honor_retry_after(false)` to always use local
@@ -1247,7 +1251,8 @@ match client.app("com.example.app").await {
 | --- | --- |
 | `InvalidInput` | A request argument failed validation. |
 | `NotFound` | The application does not exist, was removed, or is blocked in the requested country, or the review does not exist. |
-| `RateLimited` | Google Play returned a rate-limit/service-unavailable response, or redirected to Google's captcha page. |
+| `RateLimited` | Google Play returned a rate-limit/service-unavailable response. |
+| `Blocked` | Google blocked the client and redirected it to its captcha page. |
 | `HttpStatus` | Another non-success HTTP status was returned. |
 | `RpcStatus` | Google answered with HTTP 200 but rejected the storefront call. |
 | `Transport` | DNS, connection, TLS, proxy, timeout, or body-read failure. The message names the reason. |
@@ -1630,6 +1635,7 @@ CLI exit statuses:
 | 4 | Rate limited |
 | 5 | HTTP, RPC status, transport, TLS, timeout, or response-size failure |
 | 6 | Upstream response drift or parsing failure |
+| 7 | Blocked by Google, which asks for a captcha |
 | 1 | Other failure |
 
 ## Operational notes
@@ -1657,6 +1663,7 @@ response-shape changes.
 - Configure `requests_per_second` or `request_interval` for batch jobs.
 - Keep retries bounded.
 - Respect rate-limit responses.
+- Stop when Google asks for a captcha (`ErrorKind::Blocked`).
 - Do not retry parsing or invalid-input failures blindly.
 
 ### Security

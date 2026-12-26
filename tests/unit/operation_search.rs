@@ -142,9 +142,10 @@ fn falls_back_to_the_search_page_when_the_call_is_refused_or_changed() {
 }
 
 #[test]
-fn connection_failures_and_rate_limits_do_not_cause_a_second_request() {
+fn connection_failures_limits_and_blocks_do_not_cause_a_second_request() {
     for error in [
         Error::RateLimited { retry_after: None },
+        Error::Blocked,
         Error::Transport {
             message: "timed out".into(),
         },

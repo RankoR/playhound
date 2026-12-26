@@ -816,6 +816,7 @@ fn exit_code(error: &Error) -> ExitCode {
         ErrorKind::InvalidInput | ErrorKind::Configuration => 2,
         ErrorKind::NotFound => 3,
         ErrorKind::RateLimited => 4,
+        ErrorKind::Blocked => 7,
         ErrorKind::HttpStatus
         | ErrorKind::RpcStatus
         | ErrorKind::Transport

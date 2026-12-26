@@ -548,6 +548,27 @@ async fn does_not_retry_non_transient_http_status() {
 }
 
 #[tokio::test]
+async fn a_block_is_not_retried_and_does_not_lead_to_the_website() {
+    let blocked = Ok(HttpResponse {
+        status: 302,
+        retry_after: Some(Duration::ZERO),
+        location: Some("https://www.google.com/sorry/index".into()),
+        body: String::new(),
+    });
+    let config = crate::config::ClientConfig {
+        retry_policy: RetryPolicy::exponential(3)
+            .base_delay(Duration::ZERO)
+            .max_delay(Duration::ZERO),
+        ..crate::config::ClientConfig::default()
+    };
+    let transport = FakeTransport::new([blocked]);
+    let client = Client::with_test_config(config, transport.clone());
+    let error = client.app("com.example.app").await.unwrap_err();
+    assert_eq!(error.kind(), crate::ErrorKind::Blocked);
+    assert_eq!(transport.requests.lock().unwrap().len(), 1);
+}
+
+#[tokio::test]
 async fn maps_app_404_to_typed_not_found_error() {
     let transport =
         FakeTransport::new([ok_status(404, "no such call"), ok_status(404, "not found")]);
