@@ -7,6 +7,9 @@ All notable changes are documented here. This project follows Semantic Versionin
 - Read HTML with the tokenizer of `html5ever` instead of `scraper`. Texts and
   web pages of Google Play give the same results as before. No dependency is
   under MPL-2.0 any more.
+- Keep the interval between requests without `governor`. As before, the first
+  request starts at once, clones share the interval, and a cancelled request
+  does not delay the others.
 
 ## [0.3.0] - 2026-12-26
 

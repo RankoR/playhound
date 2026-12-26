@@ -121,7 +121,7 @@ impl Default for RetryPolicy {
     }
 }
 
-/// The rate limiter panics when an interval is centuries long.
+/// Adding an interval of any length to an instant could overflow and panic.
 const MAX_REQUEST_INTERVAL: Duration = Duration::from_secs(365 * 24 * 60 * 60);
 
 #[derive(Clone, Debug)]
