@@ -4,6 +4,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+- A page of the website with status 200 and no application details is always
+  `UnexpectedResponse`. It was `AppNotFound` when its text contained words such
+  as "not found" or "We're sorry", which a block page can contain too. Google
+  answers with status 404 for a missing application, and that is still
+  `AppNotFound`.
+
 ## [0.4.0] - 2026-12-26
 
 - Read HTML with the tokenizer of `html5ever` instead of `scraper`. Texts and

@@ -86,17 +86,16 @@ fn a_blank_developer_link_is_not_a_developer_page() {
 }
 
 #[test]
-fn structural_drift_is_not_reported_as_not_found() {
-    let error =
-        parse_app_html("<html></html>", AppId::new("com.example.app").unwrap()).unwrap_err();
-    assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse);
-}
-
-#[test]
-fn localized_error_section_is_reported_as_not_found() {
-    let html = r#"<html><body><div id="error-section">Страница не найдена.</div></body></html>"#;
-    let error = parse_app_html(html, AppId::new("com.example.missing").unwrap()).unwrap_err();
-    assert_eq!(error.kind(), crate::ErrorKind::NotFound);
+fn a_page_without_details_is_not_reported_as_not_found() {
+    for html in [
+        "<html></html>",
+        r#"<html><body><div id="error-section">Страница не найдена.</div></body></html>"#,
+        "<html><body>We're sorry, but your computer may be sending automated queries.</body></html>",
+        "<html><body>The requested URL was not found on this server.</body></html>",
+    ] {
+        let error = parse_app_html(html, AppId::new("com.example.app").unwrap()).unwrap_err();
+        assert_eq!(error.kind(), crate::ErrorKind::UnexpectedResponse, "{html}");
+    }
 }
 
 #[test]
