@@ -27,20 +27,15 @@ pub(crate) fn parse_apps(input: &str, app_ids: &[AppId]) -> Result<Vec<Result<Ap
 }
 
 /// Parses the details page of the website, which embeds the same answer.
+///
+/// A missing application has no such page: Google answers with status 404. So a
+/// page without the details is never proof that the application is missing,
+/// whatever its text says.
 pub(crate) fn parse_app_html(html: &str, requested_id: AppId) -> Result<AppDetails> {
     let data = parser::parse_html_data(html);
-    let ds5 = data.get("ds:5").ok_or_else(|| {
-        if html.contains("id=\"error-section\"")
-            || html.contains("not found")
-            || html.contains("We're sorry")
-        {
-            Error::AppNotFound {
-                app_id: requested_id.to_string(),
-            }
-        } else {
-            Error::unexpected("app", "missing ds:5 application payload")
-        }
-    })?;
+    let ds5 = data
+        .get("ds:5")
+        .ok_or_else(|| Error::unexpected("app", "missing ds:5 application payload"))?;
     let details = parse_payload(ds5, requested_id)?;
     Ok(AppDetails {
         from_web_page: true,
